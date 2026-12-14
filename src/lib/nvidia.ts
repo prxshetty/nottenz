@@ -1,4 +1,4 @@
-import { buildPrompt, parseWinner, type JudgeMeta, type JudgePayload } from "./judges";
+import { buildPrompt, parseJudgeOutput, type JudgeMeta, type JudgePayload } from "./judges";
 
 export interface JudgeResult {
   judgeId: string;
@@ -6,6 +6,7 @@ export interface JudgeResult {
   model: string;
   status: "done" | "error";
   text?: string;
+  title?: string | null;
   winner?: string | null;
   ms: number;
   cached?: boolean;
@@ -57,11 +58,12 @@ export async function callJudge(judge: JudgeMeta, payload: JudgePayload): Promis
     if (typeof content !== "string" || !content.trim()) {
       return done({ status: "error", error: "Judge returned nothing usable" });
     }
-    const text = content.trim();
+    const parsed = parseJudgeOutput(content, payload.players.map((p) => p.label));
     return done({
       status: "done",
-      text,
-      winner: parseWinner(text, payload.players.map((p) => p.label)),
+      text: parsed.body,
+      title: parsed.title,
+      winner: parsed.winner,
     });
   } catch (e) {
     const timedOut = e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError");

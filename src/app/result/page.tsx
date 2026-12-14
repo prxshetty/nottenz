@@ -1,6 +1,8 @@
 import Link from "next/link";
+import ComparisonGraph from "@/components/ComparisonGraph";
 import HistoryRecorder from "@/components/HistoryRecorder";
 import JudgesSection from "@/components/JudgesSection";
+import ResultTabs from "@/components/ResultTabs";
 import ShareButton from "@/components/ShareButton";
 import { comparePlayers, HenrikError, InsufficientMatchesError } from "@/lib/compare";
 import { MAX_PLAYERS, parsePlayers, parseWindow } from "@/lib/parse";
@@ -50,7 +52,7 @@ function FormChips({ form, streak }: { form: boolean[]; streak: ScoredPlayer["st
   );
 }
 
-function PlayerCard({ player, place }: { player: ScoredPlayer; place: number }) {
+function PlayerCard({ player, place, detailed = false }: { player: ScoredPlayer; place: number; detailed?: boolean }) {
   const s = player.stats;
   const r = s.rank;
   const isWinner = place === 1;
@@ -79,7 +81,7 @@ function PlayerCard({ player, place }: { player: ScoredPlayer; place: number }) 
                 {s.riotId.name.slice(0, 2).toUpperCase()}
               </span>
             )}
-            <p className="font-display text-2xl leading-tight break-words text-left">{s.riotId.label}</p>
+            <p className="font-display text-xl sm:text-2xl leading-tight break-words text-left">{s.riotId.label}</p>
           </div>
           <span className={`font-display text-xl shrink-0 ${isWinner ? "text-valorant" : "text-zinc-600"}`}>#{place}</span>
         </div>
@@ -100,7 +102,7 @@ function PlayerCard({ player, place }: { player: ScoredPlayer; place: number }) 
           {r?.lifetimePrestige ? ` · ${r.lifetimePrestige} ACT WINS (LIFETIME)` : ""}
         </p>
 
-        <p className={`font-display text-7xl mt-4 text-left ${isWinner ? "text-valorant" : "text-zinc-300"}`}>{player.score}</p>
+        <p className={`font-display text-6xl sm:text-7xl mt-4 text-left ${isWinner ? "text-valorant" : "text-zinc-300"}`}>{player.score}</p>
         <p className="text-[11px] tracking-[0.3em] text-zinc-500 text-left">{isWinner ? "WINNER" : "SCORE"}</p>
 
         <div className="mt-4 space-y-1.5">
@@ -117,6 +119,8 @@ function PlayerCard({ player, place }: { player: ScoredPlayer; place: number }) 
 
         <FormChips form={s.recentForm} streak={s.streak} />
 
+        {detailed && (
+          <>
         <dl className="mt-4 space-y-1 text-left text-xs text-zinc-400">
           <div className="flex justify-between"><dt className="tracking-widest text-zinc-500">RECORD</dt><dd className="text-zinc-200 font-semibold">{s.wins}W – {s.losses}L · {fmt(s.winPct)}%</dd></div>
           <div className="flex justify-between"><dt className="tracking-widest text-zinc-500">DMG DIFF</dt><dd className="text-zinc-200 font-semibold">{signed(s.damageDiffPerRound)}/rnd</dd></div>
@@ -173,6 +177,8 @@ function PlayerCard({ player, place }: { player: ScoredPlayer; place: number }) 
             </ul>
           </div>
         )}
+          </>
+        )}
       </div>
     </div>
   );
@@ -194,7 +200,6 @@ const ROWS: RowDef[] = [
   { label: "WIN %", get: (p) => p.stats.winPct, format: (n) => `${fmt(n)}%` },
   { label: "HEADSHOT %", get: (p) => p.stats.hsPct, format: (n) => `${fmt(n)}%` },
   { label: "BODY %", get: (p) => p.stats.bodyPct, format: (n) => `${fmt(n)}%` },
-  { label: "LEG %", get: (p) => p.stats.legPct, format: (n) => `${fmt(n)}%`, lowerIsBetter: true },
   { label: "DMG DIFF / RND", get: (p) => p.stats.damageDiffPerRound, format: (n) => signed(n) },
   { label: "DMG TAKEN / RND", get: (p) => p.stats.damageTakenPerRound, format: (n) => fmt(n), lowerIsBetter: true },
   { label: "KILLS / MATCH", get: (p) => p.stats.killsPerMatch, format: (n) => fmt(n, 1) },
@@ -206,7 +211,7 @@ const ROWS: RowDef[] = [
 function StatTable({ players }: { players: ScoredPlayer[] }) {
   return (
     <div className="overflow-x-auto border border-line bg-panel/50">
-      <table className="w-full text-sm">
+      <table className="w-full min-w-[540px] text-sm">
         <thead>
           <tr className="border-b border-line">
             <th className="px-4 py-3 text-left text-[11px] font-bold tracking-[0.25em] text-zinc-500">METRIC</th>
@@ -296,7 +301,7 @@ export default async function ResultPage({
         <Link href="/" className="font-display text-2xl tracking-wide">
           NOTTENZ<span className="text-valorant">.</span>
         </Link>
-        <span className="text-[11px] tracking-[0.3em] text-zinc-500">{top.stats.windowLabel.toUpperCase()}</span>
+        <span className="text-[10px] sm:text-[11px] tracking-[0.3em] text-zinc-500 truncate pl-4">{top.stats.windowLabel.toUpperCase()}</span>
       </header>
 
       <div className="max-w-6xl mx-auto px-6 pb-20">
@@ -304,17 +309,34 @@ export default async function ResultPage({
           {verdictHeadline(winnerName, diff, players.length)}
         </h1>
 
-        <div className={`grid gap-4 mt-10 sm:grid-cols-2 ${players.length > 2 ? "lg:grid-cols-3" : ""}`}>
-          {players.map((p, i) => (
-            <PlayerCard key={`${p.stats.riotId.label}-${i}`} player={p} place={i + 1} />
-          ))}
-        </div>
-
-        <div className="mt-10">
-          <StatTable players={players} />
-        </div>
+        <ResultTabs
+          overview={
+            <>
+              <div className={`grid gap-4 sm:grid-cols-2 ${players.length > 2 ? "lg:grid-cols-3" : ""}`}>
+                {players.map((p, i) => (
+                  <PlayerCard key={`ov-${i}`} player={p} place={i + 1} />
+                ))}
+              </div>
+              <div className="mt-6">
+                <ComparisonGraph players={players} />
+              </div>
+            </>
+          }
+          details={
+            <>
+              <div className={`grid gap-4 sm:grid-cols-2 ${players.length > 2 ? "lg:grid-cols-3" : ""}`}>
+                {players.map((p, i) => (
+                  <PlayerCard key={`dt-${i}`} player={p} place={i + 1} detailed />
+                ))}
+              </div>
+              <div className="mt-6">
+                <StatTable players={players} />
+              </div>
+            </>
+          }
+        />
         <p className="mt-3 text-center text-[11px] tracking-[0.2em] text-zinc-600">
-          SAMPLE: {players.map((p) => `${p.stats.riotId.label} ${p.stats.matches}`).join(" · ")} STORED MATCHES — VIA HENRIKDEV
+          SAMPLE: {players.map((p) => `${p.stats.riotId.label} ${p.stats.matches}`).join(" · ")} MATCHES
         </p>
 
         <section className="mt-10 border-l-4 border-valorant bg-panel p-6">
@@ -350,13 +372,14 @@ export default async function ResultPage({
           }}
         />
 
-        <div className="mt-10 flex flex-wrap gap-3 justify-center">
+        <div className="mt-10 flex items-center gap-4 justify-center">
           <ShareButton />
+          <span className="text-zinc-700">·</span>
           <Link
             href="/"
-            className="border border-line hover:border-valorant bg-panel px-5 py-3 text-sm font-bold tracking-widest transition-colors"
+            className="text-sm font-bold tracking-[0.2em] text-zinc-400 hover:text-white underline underline-offset-4 decoration-zinc-700 hover:decoration-valorant transition-colors"
           >
-            REMATCH OTHER FRAUDS
+            rematch
           </Link>
         </div>
       </div>

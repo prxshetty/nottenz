@@ -1,15 +1,18 @@
 import { createHash } from "node:crypto";
 import { JUDGES, validateJudgePayload, type JudgePayload } from "@/lib/judges";
+import { kvGet, kvSet } from "@/lib/kv";
 import { callJudge, type JudgeResult } from "@/lib/nvidia";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
 export const dynamic = "force-dynamic";
 
-// Best-effort per-instance caches (serverless instances are ephemeral).
+// Per-instance memory cache in front of persistent KV (when configured).
+// KV is what makes shared links show the same judge answers on any instance.
 const resultCache = new Map<string, { result: JudgeResult; expires: number }>();
 const ipHits = new Map<string, number[]>();
 const CACHE_TTL_MS = 15 * 60 * 1000;
+const KV_TTL_SECONDS = 30 * 24 * 60 * 60;
 const MAX_REQUESTS_PER_MIN = 6;
 
 function clientIp(req: Request): string {
@@ -71,24 +74,37 @@ export async function POST(req: Request) {
           queueMicrotask(() => emit({ ...hit.result, cached: true, ms: 0 }));
           continue;
         }
-        callJudge(judge, payload)
-          .then((r) => {
-            // Cache successes for 15 min; cache failures for 60s so a flaky
-            // judge doesn't burn the shared rate budget on every page view.
-            const ttl = r.status === "done" ? CACHE_TTL_MS : 60_000;
-            resultCache.set(cacheKey, { result: r, expires: Date.now() + ttl });
-            emit(r);
-          })
-          .catch(() =>
-            emit({
-              judgeId: judge.id,
-              name: judge.name,
-              model: judge.model,
-              status: "error",
-              error: "Judge failed",
-              ms: 0,
-            }),
-          );
+        void (async () => {
+          // Persistent cache (KV) — survives instances, so shared links
+          // replay the exact same judge answers.
+          const kvRaw = await kvGet(cacheKey);
+          if (kvRaw) {
+            try {
+              const result = JSON.parse(kvRaw) as JudgeResult;
+              resultCache.set(cacheKey, { result, expires: Date.now() + CACHE_TTL_MS });
+              emit({ ...result, cached: true, ms: 0 });
+              return;
+            } catch {
+              // corrupted entry — fall through to a live call
+            }
+          }
+          const r = await callJudge(judge, payload).catch(() => ({
+            judgeId: judge.id,
+            name: judge.name,
+            model: judge.model,
+            status: "error" as const,
+            error: "Judge failed",
+            ms: 0,
+          }));
+          // Cache successes (memory 15m + KV 30d); failures only 60s in memory
+          // so a flaky judge doesn't burn the shared rate budget every view.
+          const ttl = r.status === "done" ? CACHE_TTL_MS : 60_000;
+          resultCache.set(cacheKey, { result: r, expires: Date.now() + ttl });
+          if (r.status === "done") {
+            await kvSet(cacheKey, JSON.stringify(r), KV_TTL_SECONDS);
+          }
+          emit(r);
+        })();
       }
     },
   });

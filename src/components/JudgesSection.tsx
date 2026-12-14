@@ -118,7 +118,6 @@ export default function JudgesSection({ payload }: { payload: JudgePayload }) {
             <article key={judge.id} className="border border-line bg-panel p-5">
               <h3 className="font-display text-lg leading-tight">{judge.name}</h3>
               <p className="text-[11px] text-zinc-500 mt-0.5">{judge.blurb}</p>
-              <p className="text-[10px] tracking-wider text-zinc-600 mt-1 break-all">{judge.model}</p>
 
               {st.status === "waiting" && (
                 <p className="mt-4 text-sm text-zinc-500">
@@ -137,6 +136,7 @@ export default function JudgesSection({ payload }: { payload: JudgePayload }) {
                       PICK: {st.result.winner.toUpperCase()}
                     </p>
                   )}
+                  {st.result.title && <p className="font-bold text-sm mb-1.5">{st.result.title}</p>}
                   <p className="text-sm leading-relaxed whitespace-pre-line">{st.result.text}</p>
                   <p className="mt-3 text-[10px] tracking-widest text-zinc-600">
                     {(st.result.ms / 1000).toFixed(1)}S{st.result.cached ? " · CACHED" : ""}

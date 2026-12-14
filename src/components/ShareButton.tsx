@@ -18,9 +18,9 @@ export default function ShareButton() {
   return (
     <button
       onClick={copy}
-      className="border border-line hover:border-valorant bg-panel px-5 py-3 text-sm font-bold tracking-widest transition-colors"
+      className="text-sm font-bold tracking-[0.2em] text-zinc-400 hover:text-white underline underline-offset-4 decoration-zinc-700 hover:decoration-valorant transition-colors"
     >
-      {copied ? "LINK COPIED ✓" : "SHARE THIS CONFRONTATION"}
+      {copied ? "link copied ✓" : "share"}
     </button>
   );
 }

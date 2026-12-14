@@ -76,6 +76,12 @@ function fmt(n: number, digits = 0): string {
   return Number.isFinite(n) ? n.toFixed(digits) : "0";
 }
 
+const JSON_INSTRUCTION = [
+  'Reply with ONLY a JSON object (no markdown fences, no other text):',
+  '{"winner":"<exact player label you pick>","title":"<max 6 words headline>","body":"<at most 3 short sentences>"}',
+  "Use only the stats above — invent nothing.",
+];
+
 export function buildPrompt(judge: JudgeMeta, payload: JudgePayload): { system: string; user: string } {
   if (judge.compact) {
     const lines = payload.players.map((p) =>
@@ -87,9 +93,7 @@ export function buildPrompt(judge: JudgeMeta, payload: JudgePayload): { system: 
         `Valorant player comparison (${payload.windowLabel || "this act"}):`,
         ...lines,
         "",
-        "Reply in exactly this format:",
-        "Winner: <exact player label you pick>",
-        "Then your verdict in at most 3 short sentences. Use only the stats above — invent nothing.",
+        ...JSON_INSTRUCTION,
       ].join("\n"),
     };
   }
@@ -115,12 +119,54 @@ export function buildPrompt(judge: JudgeMeta, payload: JudgePayload): { system: 
     `Valorant player comparison (${payload.windowLabel || "this act"}):`,
     ...lines,
     "",
-    "Reply in exactly this format:",
-    "Winner: <exact player label you pick>",
-    "Then your verdict in at most 3 short sentences. Use only the stats above — invent nothing.",
+    ...JSON_INSTRUCTION,
   ].join("\n");
 
   return { system: judge.persona, user };
+}
+
+export interface ParsedJudgeOutput {
+  winner: string | null;
+  title: string | null;
+  body: string;
+}
+
+/**
+ * Parse a judge response: structured JSON first, legacy "Winner: X" text as fallback.
+ * Always returns a renderable body.
+ */
+export function parseJudgeOutput(text: string, labels: string[]): ParsedJudgeOutput {
+  const trimmed = text.trim();
+  const jsonMatch = trimmed.match(/\{[\s\S]*\}/);
+  if (jsonMatch) {
+    try {
+      const obj = JSON.parse(jsonMatch[0]) as Record<string, unknown>;
+      const body = typeof obj.body === "string" ? obj.body.trim() : "";
+      if (body) {
+        const winnerRaw = typeof obj.winner === "string" ? obj.winner : "";
+        const winner =
+          labels.find((l) => l.toLowerCase() === winnerRaw.trim().toLowerCase()) ??
+          labels.find(
+            (l) => l.split("#")[0].trim().toLowerCase() === winnerRaw.split("#")[0].trim().toLowerCase() && winnerRaw.trim(),
+          ) ??
+          null;
+        return {
+          winner,
+          title: typeof obj.title === "string" && obj.title.trim() ? obj.title.trim().slice(0, 80) : null,
+          body,
+        };
+      }
+    } catch {
+      // not valid JSON — fall through to legacy parsing
+    }
+  }
+  const winner = parseWinner(trimmed, labels);
+  const body = trimmed
+    .split("\n")
+    .filter((line) => !/^\s*Winner:/i.test(line))
+    .join("\n")
+    .trim();
+  return { winner, title: null, body: body || trimmed };
 }
 
 export function parseWinner(text: string, labels: string[]): string | null {
@@ -148,14 +194,16 @@ export function validateJudgePayload(raw: unknown): JudgePayload | null {
     if (!p || typeof p.label !== "string") return null;
     const label = p.label.trim().slice(0, 48);
     if (!/^[^#\s][^#]*#[^\s#]+$/.test(label)) return null;
+    // Round metrics so tiny stat drift doesn't bust the persistent judge cache.
+    const r2 = (n: number) => Math.round(n * 100) / 100;
     players.push({
       label,
-      score: Math.min(100, Math.max(0, num(p.score))),
+      score: Math.round(Math.min(100, Math.max(0, num(p.score)))),
       rankTier: typeof p.rankTier === "string" ? p.rankTier.slice(0, 32) : null,
-      rr: p.rr == null ? null : num(p.rr),
+      rr: p.rr == null ? null : Math.round(num(p.rr)),
       peak: typeof p.peak === "string" ? p.peak.slice(0, 32) : null,
-      acs: num(p.acs), kd: num(p.kd), kda: num(p.kda), adr: num(p.adr),
-      winPct: num(p.winPct), hsPct: num(p.hsPct),
+      acs: Math.round(num(p.acs)), kd: r2(num(p.kd)), kda: r2(num(p.kda)), adr: Math.round(num(p.adr)),
+      winPct: Math.round(num(p.winPct)), hsPct: Math.round(num(p.hsPct)),
       matches: Math.round(num(p.matches)), wins: Math.round(num(p.wins)), losses: Math.round(num(p.losses)),
       topAgent: typeof p.topAgent === "string" ? p.topAgent.slice(0, 24) : null,
       streak: typeof p.streak === "string" ? p.streak.slice(0, 8) : null,

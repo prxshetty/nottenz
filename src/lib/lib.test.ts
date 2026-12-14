@@ -7,7 +7,7 @@ import { normalizeRankV1, normalizeRankV3 } from "./henrik.ts";
 import { generateRoast } from "./roast.ts";
 import { normalizeAgents, resolveAgentImage } from "./agents.ts";
 import { mergeHistory } from "./history.ts";
-import { buildPrompt, JUDGES, parseWinner, validateJudgePayload } from "./judges.ts";
+import { buildPrompt, JUDGES, parseJudgeOutput, parseWinner, validateJudgePayload } from "./judges.ts";
 import type { StoredMatch } from "./henrik.ts";
 import type { RiotId } from "./types.ts";
 
@@ -246,6 +246,18 @@ describe("judges", () => {
     assert.equal(parseWinner("no winner here", labels), null);
   });
 
+  it("parses structured JSON judge output (incl. fenced), falls back to legacy text", () => {
+    const labels = players.map((p) => p.label);
+    const json = parseJudgeOutput('```json\n{"winner":"Ace#1111","title":"Not even close","body":"Bob got farmed."}\n```', labels);
+    assert.equal(json.winner, "Ace#1111");
+    assert.equal(json.title, "Not even close");
+    assert.equal(json.body, "Bob got farmed.");
+    const legacy = parseJudgeOutput("Winner: Bob#2222\nBob wins this one.", labels);
+    assert.equal(legacy.winner, "Bob#2222");
+    assert.equal(legacy.title, null);
+    assert.equal(legacy.body, "Bob wins this one.");
+  });
+
   it("validates payloads and rejects junk", () => {
     const ok = validateJudgePayload({ players, windowLabel: "This Act" });
     assert.equal(ok?.players.length, 2);
@@ -261,7 +273,7 @@ describe("judges", () => {
       const { system, user } = buildPrompt(judge, payload);
       assert.ok(system.length > 40, judge.id);
       assert.match(user, /Ace#1111/);
-      assert.match(user, /Winner:/);
+      assert.match(user, /"winner":/);
       assert.match(user, /This Act \(e11a6\)/);
     }
   });
