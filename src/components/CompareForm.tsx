@@ -18,23 +18,11 @@ export default function CompareForm() {
   const [windowKey, setWindowKey] = useState<WindowKey>("act");
   const [error, setError] = useState<string | null>(null);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
+  const [openIndex, setOpenIndex] = useState<number | null>(null);
 
   useEffect(() => {
     setHistory(loadHistory());
   }, []);
-
-  function fillFromHistory(label: string) {
-    setPlayers((prev) => {
-      const emptyIdx = prev.findIndex((p) => !p.trim());
-      if (emptyIdx >= 0) return prev.map((p, j) => (j === emptyIdx ? label : p));
-      if (prev.length < MAX_PLAYERS) return [...prev, label];
-      return [...prev.slice(0, -1), label];
-    });
-  }
-
-  function dropHistory(label: string) {
-    setHistory(removeFromHistory(label));
-  }
 
   function setPlayer(i: number, v: string) {
     setPlayers((prev) => prev.map((p, j) => (j === i ? v : p)));
@@ -45,6 +33,14 @@ export default function CompareForm() {
   function removePlayer(i: number) {
     if (players.length <= 2) return;
     setPlayers((prev) => prev.filter((_, j) => j !== i));
+    setOpenIndex(null);
+  }
+  function pickFromHistory(i: number, label: string) {
+    setPlayer(i, label);
+    setOpenIndex(null);
+  }
+  function dropHistory(label: string) {
+    setHistory(removeFromHistory(label));
   }
 
   function onSubmit(e: React.FormEvent) {
@@ -70,32 +66,82 @@ export default function CompareForm() {
 
   return (
     <form onSubmit={onSubmit} className="w-full max-w-xl space-y-5 text-left">
-      {players.map((value, i) => (
-        <div key={i}>
-          <label htmlFor={`player-${i}`} className="flex items-center justify-between text-xs font-bold tracking-[0.25em] text-valorant mb-2">
-            <span>PLAYER {i + 1}</span>
-            {players.length > 2 && (
-              <button
-                type="button"
-                onClick={() => removePlayer(i)}
-                className="text-zinc-500 hover:text-valorant text-sm leading-none px-1"
-                aria-label={`Remove player ${i + 1}`}
-              >
-                ✕ REMOVE
-              </button>
-            )}
-          </label>
-          <input
-            id={`player-${i}`}
-            value={value}
-            onChange={(e) => setPlayer(i, e.target.value)}
-            placeholder="tracker.gg URL or Name#TAG"
-            autoComplete="off"
-            spellCheck={false}
-            className={inputCls}
-          />
-        </div>
-      ))}
+      {players.map((value, i) => {
+        const q = value.trim().toLowerCase();
+        const suggestions = history.filter((h) => !q || h.label.toLowerCase().includes(q));
+        const isOpen = openIndex === i;
+        return (
+          <div key={i}>
+            <label htmlFor={`player-${i}`} className="flex items-center justify-between text-xs font-bold tracking-[0.25em] text-valorant mb-2">
+              <span>PLAYER {i + 1}</span>
+              {players.length > 2 && (
+                <button
+                  type="button"
+                  onClick={() => removePlayer(i)}
+                  className="text-zinc-500 hover:text-valorant text-sm leading-none px-1"
+                  aria-label={`Remove player ${i + 1}`}
+                >
+                  ✕ REMOVE
+                </button>
+              )}
+            </label>
+            <div
+              className="relative"
+              onBlur={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget as Node)) setOpenIndex(null);
+              }}
+            >
+              <input
+                id={`player-${i}`}
+                value={value}
+                onChange={(e) => {
+                  setPlayer(i, e.target.value);
+                  setOpenIndex(i);
+                }}
+                onFocus={() => setOpenIndex(i)}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") setOpenIndex(null);
+                }}
+                placeholder="tracker.gg URL or Name#TAG"
+                autoComplete="off"
+                spellCheck={false}
+                className={inputCls}
+              />
+              {isOpen && (
+                <div className="absolute left-0 right-0 top-full z-30 mt-1 max-h-60 overflow-auto border border-line bg-panel shadow-2xl shadow-black/60">
+                  {history.length === 0 ? (
+                    <p className="px-4 py-3 text-sm text-zinc-500">
+                      No recent players yet — searched players will show up here.
+                    </p>
+                  ) : suggestions.length === 0 ? (
+                    <p className="px-4 py-3 text-sm text-zinc-500">No matches in your recent players.</p>
+                  ) : (
+                    suggestions.map((h) => (
+                      <div key={h.label} className="flex items-center hover:bg-ink">
+                        <button
+                          type="button"
+                          onClick={() => pickFromHistory(i, h.label)}
+                          className="flex-1 px-4 py-2.5 text-left text-sm font-semibold"
+                        >
+                          {h.label}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => dropHistory(h.label)}
+                          className="px-3 py-2 text-zinc-600 hover:text-valorant text-xs"
+                          aria-label={`Remove ${h.label} from recent players`}
+                        >
+                          ✕
+                        </button>
+                      </div>
+                    ))
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      })}
 
       <div>
         <button
@@ -107,38 +153,6 @@ export default function CompareForm() {
           + ADD ANOTHER PLAYER
         </button>
       </div>
-
-      {history.length > 0 && (
-        <div>
-          <span className="block text-xs font-bold tracking-[0.25em] text-zinc-500 mb-2">YOUR RECENT PLAYERS</span>
-          <div className="flex flex-wrap gap-2">
-            {history.map((h) => (
-              <span
-                key={h.label}
-                className="inline-flex items-center border border-line bg-panel hover:border-valorant transition-colors"
-              >
-                <button
-                  type="button"
-                  onClick={() => fillFromHistory(h.label)}
-                  className="px-3 py-1.5 text-sm font-semibold"
-                  title="Fill a player slot"
-                >
-                  {h.label}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => dropHistory(h.label)}
-                  className="pr-2 text-zinc-500 hover:text-valorant text-xs leading-none"
-                  aria-label={`Remove ${h.label} from history`}
-                >
-                  ✕
-                </button>
-              </span>
-            ))}
-          </div>
-          <p className="mt-1.5 text-[11px] text-zinc-600">Tap one to drop it into a player slot. Stored only in this browser.</p>
-        </div>
-      )}
 
       <div>
         <span className="block text-xs font-bold tracking-[0.25em] text-zinc-500 mb-2">COMPARE</span>
