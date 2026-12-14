@@ -1,7 +1,7 @@
 import Link from "next/link";
 import ShareButton from "@/components/ShareButton";
 import { comparePlayers, HenrikError, InsufficientMatchesError } from "@/lib/compare";
-import { parsePlayerInput, parseWindow } from "@/lib/parse";
+import { MAX_PLAYERS, parsePlayers, parseWindow } from "@/lib/parse";
 import { verdictHeadline } from "@/lib/roast";
 import type { ScoredPlayer } from "@/lib/types";
 
@@ -10,82 +10,229 @@ export const dynamic = "force-dynamic";
 function fmt(n: number, digits = 0): string {
   return n.toFixed(digits);
 }
-
-function StatBar({ label, a, b, max, format }: { label: string; a: number; b: number; max: number; format: (n: number) => string }) {
-  const aw = Math.min(100, (a / max) * 100);
-  const bw = Math.min(100, (b / max) * 100);
-  const aWins = a >= b;
-  return (
-    <div className="py-3 border-b border-line last:border-0">
-      <div className="flex items-baseline justify-between text-sm">
-        <span className={`font-bold tabular-nums ${aWins ? "text-white" : "text-zinc-500"}`}>{format(a)}</span>
-        <span className="text-[11px] font-bold tracking-[0.25em] text-zinc-500">{label}</span>
-        <span className={`font-bold tabular-nums ${!aWins ? "text-white" : "text-zinc-500"}`}>{format(b)}</span>
-      </div>
-      <div className="mt-2 grid grid-cols-2 gap-1.5">
-        <div className="h-2 bg-panel flex justify-end">
-          <div className={`h-full ${aWins ? "bg-valorant" : "bg-zinc-600"}`} style={{ width: `${aw}%` }} />
-        </div>
-        <div className="h-2 bg-panel">
-          <div className={`h-full ${!aWins ? "bg-valorant" : "bg-zinc-600"}`} style={{ width: `${bw}%` }} />
-        </div>
-      </div>
-    </div>
-  );
+function signed(n: number, digits = 1): string {
+  return `${n >= 0 ? "+" : ""}${n.toFixed(digits)}`;
 }
 
-function PlayerCard({ player, isWinner }: { player: ScoredPlayer; isWinner: boolean }) {
-  const s = player.stats;
+function errorMessage(e: unknown): string {
+  if (e instanceof InsufficientMatchesError) {
+    return `Not enough stored matches to judge fairly (found ${e.have}, need at least ${e.needed}). Try "Last 50" — or one of these players needs to be fetched once first.`;
+  }
+  if (e instanceof HenrikError) return e.message;
+  return "Something went wrong fetching those profiles. Try again in a moment.";
+}
+
+function FormChips({ form, streak }: { form: boolean[]; streak: ScoredPlayer["stats"]["streak"] }) {
+  if (!form.length) return null;
   return (
-    <div className={`border ${isWinner ? "border-valorant" : "border-line"} bg-panel p-5 text-center`}>
-      <p className="font-display text-2xl leading-tight break-words">{s.riotId.label}</p>
-      <p className="mt-1 text-xs tracking-[0.2em] text-zinc-500">
-        {s.rank ? `${s.rank.tierName.toUpperCase()} · ${s.rank.rr} RR` : "UNRANKED / UNKNOWN"} · LVL {s.accountLevel}
-      </p>
-      {s.topAgent && <p className="text-xs text-zinc-500 mt-0.5">Main: {s.topAgent}</p>}
-      <p className={`font-display text-7xl mt-4 ${isWinner ? "text-valorant" : "text-zinc-300"}`}>{player.score}</p>
-      <p className="text-[11px] tracking-[0.3em] text-zinc-500 mt-1">{isWinner ? "WINNER" : "SCORE"}</p>
-      <div className="mt-4 space-y-1.5 text-left">
-        {player.breakdown.map((c) => (
-          <div key={c.key} className="flex items-center gap-2 text-[11px]">
-            <span className="w-20 text-zinc-500 font-bold tracking-wider">{c.label}</span>
-            <div className="flex-1 h-1.5 bg-ink">
-              <div className="h-full bg-zinc-400" style={{ width: `${c.value}%` }} />
-            </div>
-            <span className="w-8 text-right tabular-nums text-zinc-400">{c.value}</span>
-          </div>
+    <div className="mt-4 text-left">
+      <div className="flex items-center justify-between">
+        <span className="text-[10px] font-bold tracking-[0.25em] text-zinc-500">RECENT FORM</span>
+        {streak && (
+          <span className="text-[10px] font-bold tracking-widest text-zinc-400">
+            STREAK <span className={streak.type === "W" ? "text-white" : "text-valorant"}>{streak.count}{streak.type}</span>
+          </span>
+        )}
+      </div>
+      <div className="mt-1.5 flex gap-1">
+        {form.map((won, i) => (
+          <span
+            key={i}
+            className={`flex-1 text-center py-1 text-[11px] font-bold ${won ? "bg-zinc-200 text-zinc-900" : "bg-red-950 text-red-400"}`}
+          >
+            {won ? "W" : "L"}
+          </span>
         ))}
       </div>
     </div>
   );
 }
 
-function errorMessage(e: unknown): string {
-  if (e instanceof InsufficientMatchesError) {
-    return `Not enough stored matches to judge fairly (found ${e.have}, need at least ${e.needed}). Try "Last 50" — or one of these players needs to be fetched by someone once.`;
-  }
-  if (e instanceof HenrikError) return e.message;
-  return "Something went wrong fetching those profiles. Try again in a moment.";
+function PlayerCard({ player, place }: { player: ScoredPlayer; place: number }) {
+  const s = player.stats;
+  const r = s.rank;
+  const isWinner = place === 1;
+  return (
+    <div className={`border ${isWinner ? "border-valorant" : "border-line"} bg-panel overflow-hidden`}>
+      {s.cardUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={s.cardUrl} alt="" className="h-24 w-full object-cover opacity-90" loading="lazy" />
+      ) : (
+        <div className="h-6 bg-ink" />
+      )}
+      <div className="p-5">
+        <div className="flex items-start justify-between gap-2">
+          <p className="font-display text-2xl leading-tight break-words text-left">{s.riotId.label}</p>
+          <span className={`font-display text-xl shrink-0 ${isWinner ? "text-valorant" : "text-zinc-600"}`}>#{place}</span>
+        </div>
+        <p className="mt-1 text-xs tracking-[0.15em] text-zinc-400 text-left">
+          {r ? `${r.tierName.toUpperCase()} · ${r.rr} RR` : "UNRANKED / UNKNOWN"}
+          {r?.lastChange !== undefined && (
+            <span className={r.lastChange >= 0 ? "text-zinc-200" : "text-valorant"}> ({signed(r.lastChange, 0)} last)</span>
+          )}
+        </p>
+        {r?.peakTierName && (
+          <p className="text-[11px] tracking-widest text-zinc-500 text-left">
+            PEAK {r.peakTierName.toUpperCase()}{r.peakSeasonShort ? ` · ${r.peakSeasonShort}` : ""}{r.peakRr !== undefined ? ` · ${r.peakRr} RR` : ""}
+          </p>
+        )}
+        <p className="text-[11px] tracking-widest text-zinc-500 text-left">
+          LVL {s.accountLevel} · {s.region.toUpperCase()}
+          {r?.leaderboardRank ? ` · #${r.leaderboardRank} LEADERBOARD` : ""}
+          {r?.lifetimePrestige ? ` · ${r.lifetimePrestige} ACT WINS (LIFETIME)` : ""}
+        </p>
+
+        <p className={`font-display text-7xl mt-4 text-left ${isWinner ? "text-valorant" : "text-zinc-300"}`}>{player.score}</p>
+        <p className="text-[11px] tracking-[0.3em] text-zinc-500 text-left">{isWinner ? "WINNER" : "SCORE"}</p>
+
+        <div className="mt-4 space-y-1.5">
+          {player.breakdown.map((c) => (
+            <div key={c.key} className="flex items-center gap-2 text-[11px]">
+              <span className="w-20 shrink-0 text-zinc-500 font-bold tracking-wider">{c.label}</span>
+              <div className="flex-1 h-1.5 bg-ink">
+                <div className="h-full bg-zinc-400" style={{ width: `${c.value}%` }} />
+              </div>
+              <span className="w-8 text-right tabular-nums text-zinc-400">{c.value}</span>
+            </div>
+          ))}
+        </div>
+
+        <FormChips form={s.recentForm} streak={s.streak} />
+
+        <dl className="mt-4 space-y-1 text-left text-xs text-zinc-400">
+          <div className="flex justify-between"><dt className="tracking-widest text-zinc-500">RECORD</dt><dd className="text-zinc-200 font-semibold">{s.wins}W – {s.losses}L · {fmt(s.winPct)}%</dd></div>
+          <div className="flex justify-between"><dt className="tracking-widest text-zinc-500">DMG DIFF</dt><dd className="text-zinc-200 font-semibold">{signed(s.damageDiffPerRound)}/rnd</dd></div>
+          <div className="flex justify-between"><dt className="tracking-widest text-zinc-500">K / D / A (TOT)</dt><dd className="text-zinc-200 font-semibold">{s.killsTotal} / {s.deathsTotal} / {s.assistsTotal}</dd></div>
+          {s.bestGame && (
+            <div className="flex justify-between gap-2"><dt className="tracking-widest text-zinc-500 shrink-0">BEST GAME</dt><dd className="text-zinc-200 font-semibold text-right">{s.bestGame.kills} kills · {fmt(s.bestGame.acs)} ACS · {s.bestGame.map} ({s.bestGame.date}) {s.bestGame.won ? "W" : "L"}</dd></div>
+          )}
+        </dl>
+
+        {s.agents.length > 0 && (
+          <div className="mt-4 text-left">
+            <p className="text-[10px] font-bold tracking-[0.25em] text-zinc-500">TOP AGENTS</p>
+            <ul className="mt-1.5 space-y-1 text-xs">
+              {s.agents.map((a) => (
+                <li key={a.name} className="flex justify-between gap-2">
+                  <span className="text-zinc-200 font-semibold">{a.name}</span>
+                  <span className="text-zinc-500 tabular-nums">{a.games}g · {fmt(a.winPct)}% · {fmt(a.acs)} ACS · {fmt(a.kd, 2)} KD</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {s.maps.length > 0 && (
+          <div className="mt-4 text-left">
+            <p className="text-[10px] font-bold tracking-[0.25em] text-zinc-500">MAPS</p>
+            <ul className="mt-1.5 space-y-1 text-xs">
+              {s.maps.slice(0, 5).map((m) => (
+                <li key={m.name} className="flex justify-between gap-2">
+                  <span className="text-zinc-200 font-semibold">{m.name}</span>
+                  <span className="text-zinc-500 tabular-nums">{m.games}g · {m.wins}W · {fmt(m.winPct)}%</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {r?.seasonal && r.seasonal.length > 0 && (
+          <div className="mt-4 text-left">
+            <p className="text-[10px] font-bold tracking-[0.25em] text-zinc-500">ACT HISTORY</p>
+            <ul className="mt-1.5 space-y-1 text-xs">
+              {r.seasonal.slice(0, 4).map((se) => (
+                <li key={se.seasonShort} className="flex justify-between gap-2">
+                  <span className="text-zinc-500 uppercase">{se.seasonShort}</span>
+                  <span className="text-zinc-300 font-semibold">{se.endTierName} · {se.wins}W/{se.games}G</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+interface RowDef {
+  label: string;
+  get: (p: ScoredPlayer) => number;
+  format: (n: number) => string;
+  lowerIsBetter?: boolean;
+  highlight?: boolean;
+}
+
+const ROWS: RowDef[] = [
+  { label: "ACS", get: (p) => p.stats.acs, format: (n) => fmt(n) },
+  { label: "K/D", get: (p) => p.stats.kd, format: (n) => fmt(n, 2) },
+  { label: "KDA", get: (p) => p.stats.kda, format: (n) => fmt(n, 2) },
+  { label: "ADR", get: (p) => p.stats.adr, format: (n) => fmt(n) },
+  { label: "WIN %", get: (p) => p.stats.winPct, format: (n) => `${fmt(n)}%` },
+  { label: "HEADSHOT %", get: (p) => p.stats.hsPct, format: (n) => `${fmt(n)}%` },
+  { label: "BODY %", get: (p) => p.stats.bodyPct, format: (n) => `${fmt(n)}%` },
+  { label: "LEG %", get: (p) => p.stats.legPct, format: (n) => `${fmt(n)}%`, lowerIsBetter: true },
+  { label: "DMG DIFF / RND", get: (p) => p.stats.damageDiffPerRound, format: (n) => signed(n) },
+  { label: "DMG TAKEN / RND", get: (p) => p.stats.damageTakenPerRound, format: (n) => fmt(n), lowerIsBetter: true },
+  { label: "KILLS / MATCH", get: (p) => p.stats.killsPerMatch, format: (n) => fmt(n, 1) },
+  { label: "DEATHS / MATCH", get: (p) => p.stats.deathsPerMatch, format: (n) => fmt(n, 1), lowerIsBetter: true },
+  { label: "ASSISTS / MATCH", get: (p) => p.stats.assistsPerMatch, format: (n) => fmt(n, 1) },
+  { label: "ROUNDS", get: (p) => p.stats.rounds, format: (n) => fmt(n), highlight: false },
+];
+
+function StatTable({ players }: { players: ScoredPlayer[] }) {
+  return (
+    <div className="overflow-x-auto border border-line bg-panel/50">
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="border-b border-line">
+            <th className="px-4 py-3 text-left text-[11px] font-bold tracking-[0.25em] text-zinc-500">METRIC</th>
+            {players.map((p, i) => (
+              <th key={i} className="px-4 py-3 text-right font-display text-base whitespace-nowrap">
+                {p.stats.riotId.label}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {ROWS.map((row) => {
+            const values = players.map((p) => row.get(p));
+            const best = row.lowerIsBetter ? Math.min(...values) : Math.max(...values);
+            return (
+              <tr key={row.label} className="border-b border-line/60 last:border-0">
+                <td className="px-4 py-2.5 text-[11px] font-bold tracking-[0.2em] text-zinc-500 whitespace-nowrap">{row.label}</td>
+                {players.map((p, i) => {
+                  const v = values[i];
+                  const isBest = row.highlight !== false && v === best && values.some((x) => x !== best);
+                  return (
+                    <td key={i} className={`px-4 py-2.5 text-right tabular-nums whitespace-nowrap ${isBest ? "text-valorant font-bold" : "text-zinc-300"}`}>
+                      {row.format(v)}
+                    </td>
+                  );
+                })}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
 }
 
 export default async function ResultPage({
   searchParams,
 }: {
-  searchParams: Promise<{ a?: string | string[]; b?: string | string[]; window?: string | string[] }>;
+  searchParams: Promise<{ p?: string | string[]; a?: string | string[]; b?: string | string[]; window?: string | string[] }>;
 }) {
   const sp = await searchParams;
-  const rawA = Array.isArray(sp.a) ? sp.a[0] : sp.a;
-  const rawB = Array.isArray(sp.b) ? sp.b[0] : sp.b;
   const windowKey = parseWindow(sp.window);
-  const pa = rawA ? parsePlayerInput(rawA) : null;
-  const pb = rawB ? parsePlayerInput(rawB) : null;
+  const ids = parsePlayers(sp);
 
-  if (!pa || !pb) {
+  if (ids.length < 2) {
     return (
       <main className="min-h-screen flex flex-col items-center justify-center px-6 text-center">
         <p className="font-display text-4xl sm:text-5xl">THOSE AREN&apos;T VALID PLAYERS.</p>
         <p className="mt-4 text-zinc-400 max-w-md">
-          Paste a tracker.gg profile URL or a Riot ID like <span className="text-white font-semibold">Name#TAG</span> for both players.
+          Paste a tracker.gg profile URL or a Riot ID like <span className="text-white font-semibold">Name#TAG</span> for at least two players (max {MAX_PLAYERS}).
         </p>
         <Link href="/" className="mt-8 border border-line hover:border-valorant bg-panel px-5 py-3 text-sm font-bold tracking-widest">← BACK TO THE EGO CHECK</Link>
       </main>
@@ -94,22 +241,24 @@ export default async function ResultPage({
 
   let comparison;
   try {
-    comparison = await comparePlayers(pa, pb, windowKey);
+    comparison = await comparePlayers(ids, windowKey);
   } catch (e) {
     return (
       <main className="min-h-screen flex flex-col items-center justify-center px-6 text-center">
         <p className="font-display text-4xl sm:text-5xl">COMPARISON DENIED<span className="text-valorant">.</span></p>
         <p className="mt-4 text-zinc-400 max-w-lg">{errorMessage(e)}</p>
-        <p className="mt-2 text-zinc-600 text-sm">Tried: {pa.label} vs {pb.label}</p>
+        <p className="mt-2 text-zinc-600 text-sm">Tried: {ids.map((i) => i.label).join(" vs ")}</p>
         <Link href="/" className="mt-8 border border-line hover:border-valorant bg-panel px-5 py-3 text-sm font-bold tracking-widest">← TRY AGAIN</Link>
       </main>
     );
   }
 
-  const { a, b, winner, roast } = comparison;
-  const winnerName = winner === "draw" ? null : (winner === "a" ? a : b).stats.riotId.name;
-  const diff = Math.abs(a.score - b.score);
-  const s = a.stats;
+  const { players, roast } = comparison;
+  const top = players[0];
+  const second = players[1];
+  const tiedTop = second && top.score === second.score;
+  const winnerName = tiedTop ? null : top.stats.riotId.name;
+  const diff = second ? top.score - second.score : 0;
 
   return (
     <main className="min-h-screen">
@@ -117,30 +266,25 @@ export default async function ResultPage({
         <Link href="/" className="font-display text-2xl tracking-wide">
           NOTTENZ<span className="text-valorant">.</span>
         </Link>
-        <span className="text-[11px] tracking-[0.3em] text-zinc-500">{s.windowLabel.toUpperCase()}</span>
+        <span className="text-[11px] tracking-[0.3em] text-zinc-500">{top.stats.windowLabel.toUpperCase()}</span>
       </header>
 
-      <div className="max-w-4xl mx-auto px-6 pb-20">
+      <div className="max-w-6xl mx-auto px-6 pb-20">
         <h1 className="font-display text-center leading-[0.95] text-4xl sm:text-6xl mt-6">
-          {verdictHeadline(winnerName, diff)}
+          {verdictHeadline(winnerName, diff, players.length)}
         </h1>
 
-        <div className="grid sm:grid-cols-2 gap-4 mt-10">
-          <PlayerCard player={a} isWinner={winner === "a"} />
-          <PlayerCard player={b} isWinner={winner === "b"} />
+        <div className={`grid gap-4 mt-10 sm:grid-cols-2 ${players.length > 2 ? "lg:grid-cols-3" : ""}`}>
+          {players.map((p, i) => (
+            <PlayerCard key={`${p.stats.riotId.label}-${i}`} player={p} place={i + 1} />
+          ))}
         </div>
 
-        <section className="mt-10 border border-line bg-panel/50 px-5 py-2">
-          <StatBar label="ACS" a={a.stats.acs} b={b.stats.acs} max={350} format={(n) => fmt(n)} />
-          <StatBar label="K/D" a={a.stats.kd} b={b.stats.kd} max={1.6} format={(n) => fmt(n, 2)} />
-          <StatBar label="KDA" a={a.stats.kda} b={b.stats.kda} max={2.2} format={(n) => fmt(n, 2)} />
-          <StatBar label="ADR" a={a.stats.adr} b={b.stats.adr} max={200} format={(n) => fmt(n)} />
-          <StatBar label="WIN %" a={a.stats.winPct} b={b.stats.winPct} max={100} format={(n) => `${fmt(n)}%`} />
-          <StatBar label="HEADSHOT %" a={a.stats.hsPct} b={b.stats.hsPct} max={50} format={(n) => `${fmt(n)}%`} />
-          <StatBar label="KILLS / MATCH" a={a.stats.killsPerMatch} b={b.stats.killsPerMatch} max={25} format={(n) => fmt(n, 1)} />
-        </section>
+        <div className="mt-10">
+          <StatTable players={players} />
+        </div>
         <p className="mt-3 text-center text-[11px] tracking-[0.2em] text-zinc-600">
-          SAMPLE: {a.stats.matches} MATCHES ({s.windowLabel}) — STATS VIA HENRIKDEV STORED MATCHES
+          SAMPLE: {players.map((p) => `${p.stats.riotId.label} ${p.stats.matches}`).join(" · ")} STORED MATCHES — VIA HENRIKDEV
         </p>
 
         <section className="mt-10 border-l-4 border-valorant bg-panel p-6">

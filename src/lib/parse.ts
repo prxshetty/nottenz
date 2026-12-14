@@ -37,6 +37,34 @@ function safeDecode(s: string): string {
   }
 }
 
+export const MAX_PLAYERS = 5;
+
+/**
+ * Resolve the player list from result-page query params.
+ * Supports the modern repeated `p=` params and the legacy `a=`/`b=` pair.
+ * Invalid entries are dropped; the list is capped at MAX_PLAYERS.
+ */
+export function parsePlayers(params: {
+  p?: string | string[];
+  a?: string | string[];
+  b?: string | string[];
+}): RiotId[] {
+  const raw: string[] = [];
+  if (params.p !== undefined) {
+    raw.push(...(Array.isArray(params.p) ? params.p : [params.p]));
+  } else {
+    if (params.a !== undefined) raw.push(...(Array.isArray(params.a) ? params.a : [params.a]));
+    if (params.b !== undefined) raw.push(...(Array.isArray(params.b) ? params.b : [params.b]));
+  }
+  const parsed: RiotId[] = [];
+  for (const r of raw) {
+    const id = parsePlayerInput(r);
+    if (id) parsed.push(id);
+    if (parsed.length >= MAX_PLAYERS) break;
+  }
+  return parsed;
+}
+
 export function parseWindow(raw: string | string[] | undefined): WindowKey {
   const v = Array.isArray(raw) ? raw[0] : raw;
   return v === "20" || v === "50" ? v : "act";

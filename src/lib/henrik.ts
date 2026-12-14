@@ -44,6 +44,8 @@ export interface AccountInfo {
   puuid: string;
   region: string;
   accountLevel: number;
+  cardWideUrl: string | null;
+  cardSmallUrl: string | null;
 }
 
 export async function getAccount(id: RiotId): Promise<AccountInfo> {
@@ -51,7 +53,7 @@ export async function getAccount(id: RiotId): Promise<AccountInfo> {
     `/valorant/v1/account/${encodeURIComponent(id.name)}/${encodeURIComponent(id.tag)}`,
     3600,
   );
-  const d = (data as { data?: Record<string, unknown> })?.data;
+  const d = (data as { data?: Record<string, any> })?.data;
   if (!d || typeof d.region !== "string" || typeof d.puuid !== "string") {
     throw new HenrikError("Unexpected account response from stats API.", 502);
   }
@@ -59,23 +61,89 @@ export async function getAccount(id: RiotId): Promise<AccountInfo> {
     puuid: d.puuid,
     region: d.region,
     accountLevel: typeof d.account_level === "number" ? d.account_level : 0,
+    cardWideUrl: typeof d.card?.wide === "string" ? d.card.wide : null,
+    cardSmallUrl: typeof d.card?.small === "string" ? d.card.small : null,
+  };
+}
+
+function num(v: unknown): number | undefined {
+  return typeof v === "number" && Number.isFinite(v) ? v : undefined;
+}
+function str(v: unknown): string | undefined {
+  return typeof v === "string" && v.length > 0 ? v : undefined;
+}
+
+/** Pure normalizer for the MMR v3 payload (exported for tests). */
+export function normalizeRankV3(raw: unknown): RankInfo | null {
+  const d = (raw as { data?: Record<string, any> })?.data;
+  const cur = d?.current;
+  if (!d || !cur?.tier) return null;
+  const peak = d.peak ?? null;
+  let lifetimePrestige: number | undefined;
+  if (d.lifetime_prestige && typeof d.lifetime_prestige === "object") {
+    const vals = Object.values(d.lifetime_prestige as Record<string, any>)
+      .map((v) => num(v?.count))
+      .filter((n): n is number => n !== undefined);
+    if (vals.length) lifetimePrestige = vals.reduce((a, b) => a + b, 0);
+  }
+  const seasonal = Array.isArray(d.seasonal)
+    ? d.seasonal
+        .map((s: any) => ({
+          seasonShort: str(s?.season?.short) ?? "?",
+          endTierName: str(s?.end_tier?.name) ?? "Unknown",
+          wins: num(s?.wins) ?? 0,
+          games: num(s?.games) ?? 0,
+        }))
+        .slice(0, 6)
+    : undefined;
+  return {
+    tierName: str(cur.tier.name) ?? "Unrated",
+    tierId: num(cur.tier.id) ?? 0,
+    rr: num(cur.rr) ?? 0,
+    elo: num(cur.elo) ?? 0,
+    lastChange: num(cur.last_change) ?? num(d.latest_update?.last_change),
+    peakTierName: peak ? str(peak.tier?.name) : undefined,
+    peakTierId: peak ? num(peak.tier?.id) : undefined,
+    peakSeasonShort: peak ? str(peak.season?.short) : undefined,
+    peakRr: peak ? num(peak.rr) : undefined,
+    leaderboardRank: num(cur.leaderboard_placement?.rank),
+    gamesNeededForLeaderboard: num(cur.games_needed_for_leaderboard),
+    gamesNeededForRating: num(cur.games_needed_for_rating),
+    rankProtectionShields: num(cur.rank_protection_shields),
+    latestMap: str(d.latest_update?.map?.name),
+    latestDate: str(d.latest_update?.date),
+    lifetimePrestige,
+    seasonal: seasonal?.length ? seasonal : undefined,
+  };
+}
+
+/** Pure normalizer for the legacy MMR v1 payload (exported for tests). */
+export function normalizeRankV1(raw: unknown): RankInfo | null {
+  const d = (raw as { data?: Record<string, any> })?.data;
+  if (!d) return null;
+  return {
+    tierName: str(d.currenttierpatched) ?? "Unrated",
+    tierId: num(d.currenttier) ?? 0,
+    rr: num(d.ranking_in_tier) ?? 0,
+    elo: num(d.elo) ?? 0,
+    lastChange: num(d.mmr_change_to_last_game),
   };
 }
 
 export async function getRank(region: string, id: RiotId): Promise<RankInfo | null> {
+  const r = encodeURIComponent(region);
+  const n = encodeURIComponent(id.name);
+  const t = encodeURIComponent(id.tag);
   try {
-    const data = await henrikFetch(
-      `/valorant/v1/mmr/${encodeURIComponent(region)}/${encodeURIComponent(id.name)}/${encodeURIComponent(id.tag)}`,
-      300,
-    );
-    const d = (data as { data?: Record<string, unknown> })?.data;
-    if (!d) return null;
-    return {
-      tierName: typeof d.currenttierpatched === "string" ? d.currenttierpatched : "Unrated",
-      tierId: typeof d.currenttier === "number" ? d.currenttier : 0,
-      rr: typeof d.ranking_in_tier === "number" ? d.ranking_in_tier : 0,
-      elo: typeof d.elo === "number" ? d.elo : 0,
-    };
+    const v3 = await henrikFetch(`/valorant/v3/mmr/${r}/pc/${n}/${t}`, 300);
+    const rank = normalizeRankV3(v3);
+    if (rank) return rank;
+  } catch {
+    // fall through to v1
+  }
+  try {
+    const v1 = await henrikFetch(`/valorant/v1/mmr/${r}/${n}/${t}`, 300);
+    return normalizeRankV1(v1);
   } catch {
     return null; // rank is decorative — never fail a comparison over it
   }

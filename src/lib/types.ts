@@ -7,11 +7,58 @@ export interface RiotId {
   label: string;
 }
 
+export interface SeasonalLine {
+  seasonShort: string;
+  endTierName: string;
+  wins: number;
+  games: number;
+}
+
 export interface RankInfo {
   tierName: string;
   tierId: number;
   rr: number;
   elo: number;
+  /** RR change on the most recent competitive update (can be negative). */
+  lastChange?: number;
+  peakTierName?: string;
+  peakTierId?: number;
+  peakSeasonShort?: string;
+  peakRr?: number;
+  leaderboardRank?: number;
+  gamesNeededForLeaderboard?: number;
+  gamesNeededForRating?: number;
+  rankProtectionShields?: number;
+  latestMap?: string;
+  latestDate?: string;
+  /** Total lifetime prestige "act wins" across all acts, when reported. */
+  lifetimePrestige?: number;
+  /** Per-act end-of-act ranks, newest first as returned by the API. */
+  seasonal?: SeasonalLine[];
+}
+
+export interface AgentLine {
+  name: string;
+  games: number;
+  wins: number;
+  winPct: number;
+  acs: number;
+  kd: number;
+}
+
+export interface MapLine {
+  name: string;
+  games: number;
+  wins: number;
+  winPct: number;
+}
+
+export interface BestGame {
+  kills: number;
+  acs: number;
+  map: string;
+  date: string;
+  won: boolean;
 }
 
 export interface PlayerWindowStats {
@@ -22,6 +69,7 @@ export interface PlayerWindowStats {
   windowLabel: string;
   matches: number;
   wins: number;
+  losses: number;
   winPct: number;
   rounds: number;
   kd: number;
@@ -29,8 +77,28 @@ export interface PlayerWindowStats {
   acs: number;
   adr: number;
   hsPct: number;
+  bodyPct: number;
+  legPct: number;
+  damageDiffPerRound: number;
+  damageTakenPerRound: number;
+  killsTotal: number;
+  deathsTotal: number;
+  assistsTotal: number;
   killsPerMatch: number;
+  deathsPerMatch: number;
+  assistsPerMatch: number;
   topAgent: string | null;
+  /** Wide player-card art from the account endpoint, when available. */
+  cardUrl: string | null;
+  cardSmallUrl: string | null;
+  /** Most recent match outcomes, newest first (max 10). */
+  recentForm: boolean[];
+  streak: { type: "W" | "L"; count: number } | null;
+  /** Top agents in this window, by games played (max 5). */
+  agents: AgentLine[];
+  /** Every map played in this window, by games played. */
+  maps: MapLine[];
+  bestGame: BestGame | null;
 }
 
 export interface ScoreComponent {
@@ -48,8 +116,7 @@ export interface ScoredPlayer {
 }
 
 export interface Comparison {
-  a: ScoredPlayer;
-  b: ScoredPlayer;
-  winner: "a" | "b" | "draw";
+  /** Players sorted by score, highest first. */
+  players: ScoredPlayer[];
   roast: string[];
 }

@@ -1,8 +1,10 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { parsePlayerInput, parseWindow } from "./parse.ts";
+import { parsePlayerInput, parsePlayers, parseWindow } from "./parse.ts";
 import { aggregateMatches, selectWindow } from "./aggregate.ts";
 import { scorePlayer } from "./score.ts";
+import { normalizeRankV1, normalizeRankV3 } from "./henrik.ts";
+import { generateRoast } from "./roast.ts";
 import type { StoredMatch } from "./henrik.ts";
 import type { RiotId } from "./types.ts";
 
@@ -35,6 +37,50 @@ describe("parsePlayerInput", () => {
     assert.equal(parsePlayerInput(""), null);
     assert.equal(parsePlayerInput("https://example.com/foo"), null);
     assert.equal(parsePlayerInput("nohash"), null);
+  });
+});
+
+describe("parsePlayers", () => {
+  it("reads repeated p= params and preserves order", () => {
+    const r = parsePlayers({ p: ["PROBONer%23MAMA", "drippuhh#2176", "junk"] });
+    assert.deepEqual(r.map((x) => x.label), ["PROBONer#MAMA", "drippuhh#2176"]);
+  });
+  it("falls back to legacy a/b params", () => {
+    const r = parsePlayers({ a: "PROBONer#MAMA", b: "drippuhh#2176" });
+    assert.equal(r.length, 2);
+  });
+  it("caps at 5 players", () => {
+    const r = parsePlayers({ p: ["A#1111", "B#2222", "C#3333", "D#4444", "E#5555", "F#6666"] });
+    assert.equal(r.length, 5);
+  });
+});
+
+describe("rank normalizers", () => {
+  it("extracts peak/seasonal/leaderboard from MMR v3", () => {
+    const rank = normalizeRankV3({
+      data: {
+        current: {
+          tier: { id: 20, name: "Diamond 3" }, rr: 27, elo: 1727, last_change: 17,
+          games_needed_for_rating: 0, rank_protection_shields: 2,
+          games_needed_for_leaderboard: 120, leaderboard_placement: { rank: 842 },
+        },
+        peak: { season: { short: "e11a5" }, ranking_schema: "rr", tier: { id: 23, name: "Ascendant 2" }, rr: 88 },
+        latest_update: { map: { name: "Bind" }, date: "2026-12-14", last_change: 17 },
+        seasonal: [{ season: { short: "e11a5" }, wins: 40, games: 80, end_tier: { id: 22, name: "Ascendant 1" }, end_rr: 50 }],
+        lifetime_prestige: { ascendant: { count: 3 }, radiant: { count: 1 } },
+      },
+    });
+    assert.equal(rank?.tierName, "Diamond 3");
+    assert.equal(rank?.peakTierName, "Ascendant 2");
+    assert.equal(rank?.peakSeasonShort, "e11a5");
+    assert.equal(rank?.leaderboardRank, 842);
+    assert.equal(rank?.lifetimePrestige, 4);
+    assert.equal(rank?.seasonal?.[0].endTierName, "Ascendant 1");
+  });
+  it("falls back cleanly on garbage", () => {
+    assert.equal(normalizeRankV3(null), null);
+    assert.equal(normalizeRankV1({}), null);
+    assert.equal(normalizeRankV1({ data: { currenttierpatched: "Iron 1", currenttier: 3, ranking_in_tier: 5, elo: 300 } })?.tierId, 3);
   });
 });
 
@@ -77,6 +123,22 @@ describe("aggregateMatches", () => {
     assert.ok(stats.hsPct > 29 && stats.hsPct < 31);
   });
 
+  it("derives agents, maps, form, streak, damage diff and best game", () => {
+    const stats = aggregateMatches(id, "na", 500, null, matches, "20" as const, { cardUrl: "https://x/card.png" });
+    assert.equal(stats.cardUrl, "https://x/card.png");
+    assert.equal(stats.agents[0].name, "Omen");
+    assert.equal(stats.agents[0].games, 10);
+    assert.equal(stats.maps[0].name, "Bind");
+    assert.equal(stats.maps[0].games, 10);
+    assert.equal(stats.recentForm.length, 10);
+    assert.equal(stats.recentForm[0], true);
+    assert.deepEqual(stats.streak, { type: "W", count: 1 });
+    assert.equal(stats.bestGame?.kills, 15);
+    // damage made 2800*10, received 2700*10 over 200 rounds => +5.0/rnd
+    assert.equal(stats.damageDiffPerRound, 5);
+    assert.equal(stats.losses, stats.matches - stats.wins);
+  });
+
   it("throws on too few matches", () => {
     const few = [match("2026-12-14T00:00:00Z", "s2"), match("2026-12-13T00:00:00Z", "s2")];
     assert.throws(() => aggregateMatches(id, "na", 1, null, few, "act"), /Only 2 stored/);
@@ -91,5 +153,37 @@ describe("scorePlayer", () => {
     const strong = scorePlayer({ ...base, acs: 280, kd: 1.3, kda: 1.8, adr: 170, winPct: 60, hsPct: 38 });
     assert.ok(strong.score > weak.score);
     assert.ok(weak.score >= 0 && strong.score <= 100);
+  });
+});
+
+describe("generateRoast (3 players)", () => {
+  it("cooks last place, calls out rank fraud and differing samples", () => {
+    const mk = (label: string, over: Record<string, unknown>) => {
+      const base = aggregateMatches(id, "na", 1, null, Array.from({ length: 6 }, (_, i) =>
+        match(`2026-12-1${i}T00:00:00Z`, "s2")), "act");
+      const [name, tag] = label.split("#");
+      return scorePlayer({
+        ...base,
+        riotId: { name, tag, label },
+        ...(over as object),
+      });
+    };
+    const ace = mk("Ace#1111", {
+      acs: 285, kd: 1.35, kda: 1.85, adr: 175, winPct: 62, hsPct: 39, streak: { type: "W", count: 6 },
+      rank: { tierName: "Diamond 3", tierId: 20, rr: 27, elo: 1727 },
+    });
+    const mid = mk("Mid#2222", {
+      acs: 230, kd: 1.05, kda: 1.4, adr: 145, winPct: 52, hsPct: 30, matches: 7,
+      rank: { tierName: "Radiant", tierId: 24, rr: 500, elo: 2900 },
+    });
+    const last = mk("Last#3333", { acs: 155, kd: 0.72, kda: 0.95, adr: 105, winPct: 38, hsPct: 16, matches: 9 });
+    const lines = generateRoast([last, ace, mid]);
+    const text = lines.join("\n");
+    assert.match(text, /Ace#1111|Ace/);
+    assert.match(text, /✓|dead last/);
+    assert.match(text, /Last finished dead last/);
+    assert.match(text, /higher rank, lower score/i);
+    assert.match(text, /6-game win streak/);
+    assert.match(text, /Sample sizes: 6 \/ 7 \/ 9|Sample sizes:/);
   });
 });
