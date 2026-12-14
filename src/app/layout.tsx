@@ -6,8 +6,8 @@ const anton = Anton({ weight: "400", subsets: ["latin"], variable: "--font-anton
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 
 export const metadata: Metadata = {
-  title: "NOTTENZ — Valorant Stat Checker",
-  description: "Think you're him? Prove it. Compare two Valorant players and get absolutely cooked.",
+  title: "NOTTENZ. prove it.",
+  description: "Think you're him? Prove it. Compare Valorant players and get absolutely cooked.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
