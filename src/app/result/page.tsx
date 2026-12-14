@@ -1,5 +1,6 @@
 import Link from "next/link";
 import HistoryRecorder from "@/components/HistoryRecorder";
+import JudgesSection from "@/components/JudgesSection";
 import ShareButton from "@/components/ShareButton";
 import { comparePlayers, HenrikError, InsufficientMatchesError } from "@/lib/compare";
 import { MAX_PLAYERS, parsePlayers, parseWindow } from "@/lib/parse";
@@ -324,6 +325,30 @@ export default async function ResultPage({
             ))}
           </ul>
         </section>
+
+        <JudgesSection
+          payload={{
+            windowLabel: top.stats.windowLabel,
+            players: players.map((p) => ({
+              label: p.stats.riotId.label,
+              score: p.score,
+              rankTier: p.stats.rank?.tierName ?? null,
+              rr: p.stats.rank?.rr ?? null,
+              peak: p.stats.rank?.peakTierName ?? null,
+              acs: p.stats.acs,
+              kd: p.stats.kd,
+              kda: p.stats.kda,
+              adr: p.stats.adr,
+              winPct: p.stats.winPct,
+              hsPct: p.stats.hsPct,
+              matches: p.stats.matches,
+              wins: p.stats.wins,
+              losses: p.stats.losses,
+              topAgent: p.stats.topAgent,
+              streak: p.stats.streak ? `${p.stats.streak.count}${p.stats.streak.type}` : null,
+            })),
+          }}
+        />
 
         <div className="mt-10 flex flex-wrap gap-3 justify-center">
           <ShareButton />

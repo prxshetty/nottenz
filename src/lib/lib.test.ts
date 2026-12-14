@@ -7,6 +7,7 @@ import { normalizeRankV1, normalizeRankV3 } from "./henrik.ts";
 import { generateRoast } from "./roast.ts";
 import { normalizeAgents, resolveAgentImage } from "./agents.ts";
 import { mergeHistory } from "./history.ts";
+import { buildPrompt, JUDGES, parseWinner, validateJudgePayload } from "./judges.ts";
 import type { StoredMatch } from "./henrik.ts";
 import type { RiotId } from "./types.ts";
 
@@ -229,5 +230,39 @@ describe("history merge", () => {
     assert.equal(refreshed[0].image, "https://x/new.png");
     const stringsOnly = mergeHistory([], ["NoImg#2222"], 9);
     assert.equal(stringsOnly[0].image, undefined);
+  });
+});
+
+describe("judges", () => {
+  const players = [
+    { label: "Ace#1111", score: 72, acs: 240, kd: 1.12, kda: 1.5, adr: 152, winPct: 56, hsPct: 31, matches: 100, wins: 56, losses: 44 },
+    { label: "Bob#2222", score: 48, acs: 198, kd: 0.88, kda: 1.1, adr: 121, winPct: 44, hsPct: 25, matches: 100, wins: 44, losses: 56 },
+  ];
+
+  it("parses winner by label or bare name", () => {
+    const labels = players.map((p) => p.label);
+    assert.equal(parseWinner("Winner: Ace#1111\nblah", labels), "Ace#1111");
+    assert.equal(parseWinner("Winner: bob\nblah", labels), "Bob#2222");
+    assert.equal(parseWinner("no winner here", labels), null);
+  });
+
+  it("validates payloads and rejects junk", () => {
+    const ok = validateJudgePayload({ players, windowLabel: "This Act" });
+    assert.equal(ok?.players.length, 2);
+    assert.equal(validateJudgePayload(null), null);
+    assert.equal(validateJudgePayload({ players: [players[0]] }), null);
+    assert.equal(validateJudgePayload({ players: [{ label: "nohash" }, players[1]] }), null);
+    assert.equal(validateJudgePayload({ players: Array(6).fill(players[0]) }), null);
+  });
+
+  it("builds persona prompts with stats and format constraint", () => {
+    const payload = validateJudgePayload({ players, windowLabel: "This Act (e11a6)" })!;
+    for (const judge of JUDGES) {
+      const { system, user } = buildPrompt(judge, payload);
+      assert.ok(system.length > 40, judge.id);
+      assert.match(user, /Ace#1111/);
+      assert.match(user, /Winner:/);
+      assert.match(user, /This Act \(e11a6\)/);
+    }
   });
 });
