@@ -220,4 +220,14 @@ describe("history merge", () => {
     assert.equal(many.length, 10);
     assert.equal(many[0].label, "P0#1000");
   });
+
+  it("caches card images on entries and refreshes them", () => {
+    const withImg = mergeHistory([], [{ label: "Ace#1111", image: "https://x/card.png" }], 7);
+    assert.equal(withImg[0].image, "https://x/card.png");
+    const refreshed = mergeHistory(withImg, [{ label: "ace#1111", image: "https://x/new.png" }], 8);
+    assert.equal(refreshed.length, 1);
+    assert.equal(refreshed[0].image, "https://x/new.png");
+    const stringsOnly = mergeHistory([], ["NoImg#2222"], 9);
+    assert.equal(stringsOnly[0].image, undefined);
+  });
 });

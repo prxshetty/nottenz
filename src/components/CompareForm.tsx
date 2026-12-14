@@ -121,8 +121,21 @@ export default function CompareForm() {
                         <button
                           type="button"
                           onClick={() => pickFromHistory(i, h.label)}
-                          className="flex-1 px-4 py-2.5 text-left text-sm font-semibold"
+                          className="flex flex-1 items-center gap-3 px-3 py-2 text-left text-sm font-semibold"
                         >
+                          {h.image ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={h.image}
+                              alt=""
+                              className="h-9 w-9 shrink-0 rounded object-cover bg-ink"
+                              loading="lazy"
+                            />
+                          ) : (
+                            <span className="h-9 w-9 shrink-0 rounded bg-ink border border-line flex items-center justify-center text-[10px] font-bold text-zinc-400">
+                              {h.label.slice(0, 2).toUpperCase()}
+                            </span>
+                          )}
                           {h.label}
                         </button>
                         <button

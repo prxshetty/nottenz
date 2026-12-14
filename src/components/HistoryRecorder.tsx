@@ -1,12 +1,12 @@
 "use client";
 
 import { useEffect } from "react";
-import { savePlayersToHistory } from "@/lib/history";
+import { savePlayersToHistory, type HistoryInput } from "@/lib/history";
 
-/** Records compared players into local history so the homepage can suggest them. */
-export default function HistoryRecorder({ labels }: { labels: string[] }) {
+/** Records compared players (with cached card art) so the homepage dropdown can show them. */
+export default function HistoryRecorder({ players }: { players: HistoryInput[] }) {
   useEffect(() => {
-    if (labels.length) savePlayersToHistory(labels);
+    if (players.length) savePlayersToHistory(players);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return null;

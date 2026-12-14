@@ -285,7 +285,12 @@ export default async function ResultPage({
 
   return (
     <main className="min-h-screen">
-      <HistoryRecorder labels={players.map((p) => p.stats.riotId.label)} />
+      <HistoryRecorder
+        players={players.map((p) => ({
+          label: p.stats.riotId.label,
+          image: p.stats.cardSmallUrl ?? p.stats.cardUrl,
+        }))}
+      />
       <header className="px-6 py-5 max-w-6xl w-full mx-auto flex items-center justify-between">
         <Link href="/" className="font-display text-2xl tracking-wide">
           NOTTENZ<span className="text-valorant">.</span>

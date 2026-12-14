@@ -1,21 +1,30 @@
 export interface HistoryEntry {
   label: string;
   ts: number;
+  /** Cached profile-card image URL (from the account endpoint), when known. */
+  image?: string | null;
 }
+
+export type HistoryInput = string | { label: string; image?: string | null };
 
 export const HISTORY_KEY = "nottenz:history";
 export const MAX_HISTORY = 10;
 
-/** Pure merge: newest labels first, de-duplicated case-insensitively. */
+function toEntry(input: HistoryInput, ts: number): HistoryEntry {
+  if (typeof input === "string") return { label: input, ts };
+  return { label: input.label, ts, image: input.image ?? null };
+}
+
+/** Pure merge: newest first, de-duplicated case-insensitively, images preserved/refreshed. */
 export function mergeHistory(
   existing: HistoryEntry[],
-  labels: string[],
+  items: HistoryInput[],
   now: number = Date.now(),
 ): HistoryEntry[] {
-  const wanted = new Set(labels.map((l) => l.toLowerCase()));
+  const wanted = new Set(items.map((i) => (typeof i === "string" ? i : i.label).toLowerCase()));
   const out = existing.filter((e) => !wanted.has(e.label.toLowerCase()));
-  for (const label of [...labels].reverse()) {
-    out.unshift({ label, ts: now });
+  for (const item of [...items].reverse()) {
+    out.unshift(toEntry(item, now));
   }
   return out.slice(0, MAX_HISTORY);
 }
@@ -36,8 +45,8 @@ export function loadHistory(): HistoryEntry[] {
   }
 }
 
-export function savePlayersToHistory(labels: string[]): HistoryEntry[] {
-  const valid = labels.filter(Boolean);
+export function savePlayersToHistory(items: HistoryInput[]): HistoryEntry[] {
+  const valid = items.filter((i) => (typeof i === "string" ? i : i.label));
   if (!valid.length || typeof window === "undefined") return loadHistory();
   const merged = mergeHistory(loadHistory(), valid);
   try {
