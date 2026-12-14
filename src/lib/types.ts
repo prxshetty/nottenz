@@ -39,6 +39,9 @@ export interface RankInfo {
 
 export interface AgentLine {
   name: string;
+  uuid: string | null;
+  /** Bust portrait URL (valorant-api.com), enriched server-side. */
+  imageUrl: string | null;
   games: number;
   wins: number;
   winPct: number;

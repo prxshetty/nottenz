@@ -158,7 +158,7 @@ export interface StoredMatch {
     map: { name: string };
   };
   stats: {
-    character: { name: string };
+    character: { id?: string; name: string };
     score: number;
     kills: number;
     deaths: number;

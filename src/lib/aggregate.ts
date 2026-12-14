@@ -58,7 +58,7 @@ export function aggregateMatches(
 
   let wins = 0, kills = 0, deaths = 0, assists = 0, score = 0, damageMade = 0, damageReceived = 0;
   let head = 0, body = 0, leg = 0, rounds = 0;
-  const agentMap = new Map<string, { games: number; wins: number; kills: number; deaths: number; score: number; rounds: number }>();
+  const agentMap = new Map<string, { uuid: string | null; games: number; wins: number; kills: number; deaths: number; score: number; rounds: number }>();
   const mapMap = new Map<string, { games: number; wins: number }>();
   let bestByKills: BestGame | null = null;
   let bestByAcs: BestGame | null = null;
@@ -83,7 +83,7 @@ export function aggregateMatches(
 
     const agentName = s.character?.name;
     if (agentName) {
-      const a = agentMap.get(agentName) ?? { games: 0, wins: 0, kills: 0, deaths: 0, score: 0, rounds: 0 };
+      const a = agentMap.get(agentName) ?? { uuid: s.character.id ?? null, games: 0, wins: 0, kills: 0, deaths: 0, score: 0, rounds: 0 };
       a.games++;
       if (won) a.wins++;
       a.kills += s.kills;
@@ -125,6 +125,8 @@ export function aggregateMatches(
   const agents: AgentLine[] = [...agentMap.entries()]
     .map(([name, a]) => ({
       name,
+      uuid: a.uuid,
+      imageUrl: null,
       games: a.games,
       wins: a.wins,
       winPct: a.games ? (a.wins / a.games) * 100 : 0,

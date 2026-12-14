@@ -5,6 +5,8 @@ import { aggregateMatches, selectWindow } from "./aggregate.ts";
 import { scorePlayer } from "./score.ts";
 import { normalizeRankV1, normalizeRankV3 } from "./henrik.ts";
 import { generateRoast } from "./roast.ts";
+import { normalizeAgents, resolveAgentImage } from "./agents.ts";
+import { mergeHistory } from "./history.ts";
 import type { StoredMatch } from "./henrik.ts";
 import type { RiotId } from "./types.ts";
 
@@ -14,7 +16,7 @@ function match(started: string, season: string, over: Partial<StoredMatch["stats
   return {
     meta: { id: Math.random().toString(), started_at: started, season: { id: season, short: "E26: A6" }, map: { name: "Bind" } },
     stats: {
-      character: { name: "Omen" },
+      character: { id: "omen-uuid", name: "Omen" },
       team: "Blue",
       score: 4000, kills: 15, deaths: 15, assists: 5,
       shots: { head: 30, body: 60, leg: 10 },
@@ -127,6 +129,7 @@ describe("aggregateMatches", () => {
     const stats = aggregateMatches(id, "na", 500, null, matches, "20" as const, { cardUrl: "https://x/card.png" });
     assert.equal(stats.cardUrl, "https://x/card.png");
     assert.equal(stats.agents[0].name, "Omen");
+    assert.equal(stats.agents[0].uuid, "omen-uuid");
     assert.equal(stats.agents[0].games, 10);
     assert.equal(stats.maps[0].name, "Bind");
     assert.equal(stats.maps[0].games, 10);
@@ -185,5 +188,36 @@ describe("generateRoast (3 players)", () => {
     assert.match(text, /higher rank, lower score/i);
     assert.match(text, /6-game win streak/);
     assert.match(text, /Sample sizes: 6 \/ 7 \/ 9|Sample sizes:/);
+  });
+});
+
+describe("agent images (valorant-api.com)", () => {
+  const map = normalizeAgents({
+    data: [
+      { uuid: "omen-uuid", displayName: "Omen", displayIcon: "https://media.valorant-api.com/agents/omen-uuid/displayicon.png", fullPortrait: null, background: null },
+      { uuid: "jett-uuid", displayName: "Jett", displayIcon: null, fullPortrait: "https://media.valorant-api.com/agents/jett-uuid/fullportrait.png" },
+      { bogus: true },
+    ],
+  });
+  it("resolves by uuid first, then by name", () => {
+    assert.equal(resolveAgentImage(map, "omen-uuid", "Wrong")?.icon?.includes("displayicon"), true);
+    assert.equal(resolveAgentImage(map, null, "jett")?.portrait?.includes("fullportrait"), true);
+    assert.equal(resolveAgentImage(map, "nope", "Nope"), null);
+  });
+});
+
+describe("history merge", () => {
+  it("puts newest first, de-dupes case-insensitively, caps at 10", () => {
+    const existing = [
+      { label: "Old#1111", ts: 1 },
+      { label: "PROBONer#MAMA", ts: 2 },
+    ];
+    const merged = mergeHistory(existing, ["proboner#mama", "New#2222"], 999);
+    assert.equal(merged[0].label, "proboner#mama");
+    assert.equal(merged[1].label, "New#2222");
+    assert.equal(merged.filter((e) => e.label.toLowerCase() === "proboner#mama").length, 1);
+    const many = mergeHistory([], Array.from({ length: 15 }, (_, i) => `P${i}#${1000 + i}`), 5);
+    assert.equal(many.length, 10);
+    assert.equal(many[0].label, "P0#1000");
   });
 });

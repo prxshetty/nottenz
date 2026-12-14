@@ -25,26 +25,6 @@ export default function HomePage() {
           <CompareForm />
         </div>
       </section>
-
-      <section className="border-t border-line">
-        <div className="max-w-6xl mx-auto px-6 py-10 grid sm:grid-cols-3 gap-8 text-left">
-          {[
-            ["01", "PASTE TWO TRACKERS", "Tracker.gg URLs or Riot IDs (Name#TAG). Regional strangers welcome."],
-            ["02", "GET A CUSTOM VERDICT", "A transparent score built from ACS, K/D, ADR, win rate and more."],
-            ["03", "GET ABSOLUTELY COOKED", "Our verdict generator reads the receipts and does not hold back."],
-          ].map(([n, title, body]) => (
-            <div key={n}>
-              <p className="font-display text-valorant text-xl">{n}</p>
-              <h2 className="font-bold tracking-widest mt-2 text-sm">{title}</h2>
-              <p className="text-zinc-500 text-sm mt-1 leading-relaxed">{body}</p>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <footer className="px-6 py-5 text-center text-[11px] tracking-[0.25em] text-zinc-600">
-        NOTTENZ — A STAT COMPARISON TOOL. NOT AFFILIATED WITH RIOT GAMES OR TRACKER.GG.
-      </footer>
     </main>
   );
 }

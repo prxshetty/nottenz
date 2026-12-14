@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { MAX_PLAYERS } from "@/lib/parse";
+import { loadHistory, removeFromHistory, savePlayersToHistory, type HistoryEntry } from "@/lib/history";
+import { MAX_PLAYERS, parsePlayerInput } from "@/lib/parse";
 import type { WindowKey } from "@/lib/types";
 
 const WINDOWS: { key: WindowKey; label: string }[] = [
@@ -16,6 +17,24 @@ export default function CompareForm() {
   const [players, setPlayers] = useState<string[]>(["", ""]);
   const [windowKey, setWindowKey] = useState<WindowKey>("act");
   const [error, setError] = useState<string | null>(null);
+  const [history, setHistory] = useState<HistoryEntry[]>([]);
+
+  useEffect(() => {
+    setHistory(loadHistory());
+  }, []);
+
+  function fillFromHistory(label: string) {
+    setPlayers((prev) => {
+      const emptyIdx = prev.findIndex((p) => !p.trim());
+      if (emptyIdx >= 0) return prev.map((p, j) => (j === emptyIdx ? label : p));
+      if (prev.length < MAX_PLAYERS) return [...prev, label];
+      return [...prev.slice(0, -1), label];
+    });
+  }
+
+  function dropHistory(label: string) {
+    setHistory(removeFromHistory(label));
+  }
 
   function setPlayer(i: number, v: string) {
     setPlayers((prev) => prev.map((p, j) => (j === i ? v : p)));
@@ -36,6 +55,10 @@ export default function CompareForm() {
       return;
     }
     setError(null);
+    const labels = trimmed
+      .map((t) => parsePlayerInput(t)?.label)
+      .filter((l): l is string => !!l);
+    if (labels.length) setHistory(savePlayersToHistory(labels));
     const qs = new URLSearchParams();
     for (const p of trimmed) qs.append("p", p);
     qs.set("window", windowKey);
@@ -74,7 +97,7 @@ export default function CompareForm() {
         </div>
       ))}
 
-      <div className="flex items-center justify-between">
+      <div>
         <button
           type="button"
           onClick={addPlayer}
@@ -83,10 +106,39 @@ export default function CompareForm() {
         >
           + ADD ANOTHER PLAYER
         </button>
-        <span className="text-[11px] tracking-[0.2em] text-zinc-600">
-          {players.length}/{MAX_PLAYERS} PLAYERS
-        </span>
       </div>
+
+      {history.length > 0 && (
+        <div>
+          <span className="block text-xs font-bold tracking-[0.25em] text-zinc-500 mb-2">YOUR RECENT PLAYERS</span>
+          <div className="flex flex-wrap gap-2">
+            {history.map((h) => (
+              <span
+                key={h.label}
+                className="inline-flex items-center border border-line bg-panel hover:border-valorant transition-colors"
+              >
+                <button
+                  type="button"
+                  onClick={() => fillFromHistory(h.label)}
+                  className="px-3 py-1.5 text-sm font-semibold"
+                  title="Fill a player slot"
+                >
+                  {h.label}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => dropHistory(h.label)}
+                  className="pr-2 text-zinc-500 hover:text-valorant text-xs leading-none"
+                  aria-label={`Remove ${h.label} from history`}
+                >
+                  ✕
+                </button>
+              </span>
+            ))}
+          </div>
+          <p className="mt-1.5 text-[11px] text-zinc-600">Tap one to drop it into a player slot. Stored only in this browser.</p>
+        </div>
+      )}
 
       <div>
         <span className="block text-xs font-bold tracking-[0.25em] text-zinc-500 mb-2">COMPARE</span>

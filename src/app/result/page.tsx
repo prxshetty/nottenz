@@ -1,4 +1,5 @@
 import Link from "next/link";
+import HistoryRecorder from "@/components/HistoryRecorder";
 import ShareButton from "@/components/ShareButton";
 import { comparePlayers, HenrikError, InsufficientMatchesError } from "@/lib/compare";
 import { MAX_PLAYERS, parsePlayers, parseWindow } from "@/lib/parse";
@@ -62,7 +63,23 @@ function PlayerCard({ player, place }: { player: ScoredPlayer; place: number }) 
       )}
       <div className="p-5">
         <div className="flex items-start justify-between gap-2">
-          <p className="font-display text-2xl leading-tight break-words text-left">{s.riotId.label}</p>
+          <div className="flex items-center gap-3 min-w-0">
+            {s.agents[0]?.imageUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={s.agents[0].imageUrl}
+                alt={s.agents[0].name}
+                title={`Main: ${s.agents[0].name}`}
+                className="h-14 w-14 shrink-0 rounded-full object-cover bg-ink border border-line"
+                loading="lazy"
+              />
+            ) : (
+              <span className="h-14 w-14 shrink-0 rounded-full bg-ink border border-line flex items-center justify-center font-display text-lg text-zinc-400">
+                {s.riotId.name.slice(0, 2).toUpperCase()}
+              </span>
+            )}
+            <p className="font-display text-2xl leading-tight break-words text-left">{s.riotId.label}</p>
+          </div>
           <span className={`font-display text-xl shrink-0 ${isWinner ? "text-valorant" : "text-zinc-600"}`}>#{place}</span>
         </div>
         <p className="mt-1 text-xs tracking-[0.15em] text-zinc-400 text-left">
@@ -113,8 +130,14 @@ function PlayerCard({ player, place }: { player: ScoredPlayer; place: number }) 
             <p className="text-[10px] font-bold tracking-[0.25em] text-zinc-500">TOP AGENTS</p>
             <ul className="mt-1.5 space-y-1 text-xs">
               {s.agents.map((a) => (
-                <li key={a.name} className="flex justify-between gap-2">
-                  <span className="text-zinc-200 font-semibold">{a.name}</span>
+                <li key={a.name} className="flex justify-between items-center gap-2">
+                  <span className="flex items-center gap-2 text-zinc-200 font-semibold">
+                    {a.imageUrl && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={a.imageUrl} alt="" className="h-6 w-6 rounded-full object-cover bg-ink" loading="lazy" />
+                    )}
+                    {a.name}
+                  </span>
                   <span className="text-zinc-500 tabular-nums">{a.games}g · {fmt(a.winPct)}% · {fmt(a.acs)} ACS · {fmt(a.kd, 2)} KD</span>
                 </li>
               ))}
@@ -262,6 +285,7 @@ export default async function ResultPage({
 
   return (
     <main className="min-h-screen">
+      <HistoryRecorder labels={players.map((p) => p.stats.riotId.label)} />
       <header className="px-6 py-5 max-w-6xl w-full mx-auto flex items-center justify-between">
         <Link href="/" className="font-display text-2xl tracking-wide">
           NOTTENZ<span className="text-valorant">.</span>
