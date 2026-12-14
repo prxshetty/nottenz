@@ -98,7 +98,7 @@ export default function JudgesSection({ payload }: { payload: JudgePayload }) {
   }, []);
 
   return (
-    <section ref={sectionRef} className="mt-10">
+    <section ref={sectionRef}>
       <div className="flex items-baseline justify-between gap-4">
         <h2 className="font-display text-2xl sm:text-3xl">
           AI JUDGES<span className="text-valorant">.</span>
@@ -108,7 +108,7 @@ export default function JudgesSection({ payload }: { payload: JudgePayload }) {
         )}
       </div>
       <p className="text-zinc-500 text-sm mt-1">
-        Three independent NVIDIA models, three verdicts. They don&apos;t confer. Bias is their problem, not ours.
+        Three independent verdicts. They don&apos;t confer. Bias is their problem, not ours.
       </p>
 
       <div className="grid gap-4 mt-5 md:grid-cols-3">

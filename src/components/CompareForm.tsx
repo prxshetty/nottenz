@@ -156,32 +156,31 @@ export default function CompareForm() {
         );
       })}
 
-      <div>
+      <div className="flex flex-col sm:flex-row sm:items-end gap-3">
         <button
           type="button"
           onClick={addPlayer}
           disabled={players.length >= MAX_PLAYERS}
-          className="text-xs font-bold tracking-[0.2em] border border-line hover:border-valorant disabled:opacity-40 disabled:hover:border-line bg-panel px-4 py-2.5 transition-colors"
+          className="shrink-0 text-xs font-bold tracking-[0.2em] border border-line hover:border-valorant disabled:opacity-40 disabled:hover:border-line bg-panel px-4 py-2.5 transition-colors"
         >
           + ADD ANOTHER PLAYER
         </button>
-      </div>
-
-      <div>
-        <span className="block text-xs font-bold tracking-[0.25em] text-zinc-500 mb-2">COMPARE</span>
-        <div className="flex border border-line">
-          {WINDOWS.map((w) => (
-            <button
-              key={w.key}
-              type="button"
-              onClick={() => setWindowKey(w.key)}
-              className={`flex-1 px-3 py-2.5 text-sm font-semibold transition-colors ${
-                windowKey === w.key ? "bg-valorant text-white" : "bg-panel text-zinc-400 hover:text-white"
-              }`}
-            >
-              {w.label}
-            </button>
-          ))}
+        <div className="flex-1 min-w-0">
+          <span className="block text-[10px] font-bold tracking-[0.25em] text-zinc-500 mb-1.5">COMPARE</span>
+          <div className="flex border border-line">
+            {WINDOWS.map((w) => (
+              <button
+                key={w.key}
+                type="button"
+                onClick={() => setWindowKey(w.key)}
+                className={`flex-1 px-2 py-2.5 text-xs sm:text-sm font-semibold transition-colors ${
+                  windowKey === w.key ? "bg-valorant text-white" : "bg-panel text-zinc-400 hover:text-white"
+                }`}
+              >
+                {w.label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 

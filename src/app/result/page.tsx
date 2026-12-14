@@ -310,30 +310,69 @@ export default async function ResultPage({
         </h1>
 
         <ResultTabs
-          overview={
-            <>
-              <div className={`grid gap-4 sm:grid-cols-2 ${players.length > 2 ? "lg:grid-cols-3" : ""}`}>
-                {players.map((p, i) => (
-                  <PlayerCard key={`ov-${i}`} player={p} place={i + 1} />
-                ))}
-              </div>
-              <div className="mt-6">
-                <ComparisonGraph players={players} />
-              </div>
-            </>
-          }
-          details={
-            <>
-              <div className={`grid gap-4 sm:grid-cols-2 ${players.length > 2 ? "lg:grid-cols-3" : ""}`}>
-                {players.map((p, i) => (
-                  <PlayerCard key={`dt-${i}`} player={p} place={i + 1} detailed />
-                ))}
-              </div>
-              <div className="mt-6">
-                <StatTable players={players} />
-              </div>
-            </>
-          }
+          tabs={[
+            {
+              id: "overview",
+              label: "OVERVIEW",
+              content: (
+                <>
+                  <div className={`grid gap-4 sm:grid-cols-2 ${players.length > 2 ? "lg:grid-cols-3" : ""}`}>
+                    {players.map((p, i) => (
+                      <PlayerCard key={`ov-${i}`} player={p} place={i + 1} />
+                    ))}
+                  </div>
+                  <div className="mt-6">
+                    <ComparisonGraph players={players} />
+                  </div>
+                </>
+              ),
+            },
+            {
+              id: "details",
+              label: "DETAILS",
+              content: (
+                <>
+                  <div className={`grid gap-4 sm:grid-cols-2 ${players.length > 2 ? "lg:grid-cols-3" : ""}`}>
+                    {players.map((p, i) => (
+                      <PlayerCard key={`dt-${i}`} player={p} place={i + 1} detailed />
+                    ))}
+                  </div>
+                  <div className="mt-6">
+                    <StatTable players={players} />
+                  </div>
+                </>
+              ),
+            },
+            {
+              id: "judges",
+              label: "JUDGES",
+              content: (
+                <JudgesSection
+                  payload={{
+                    windowLabel: top.stats.windowLabel,
+                    players: players.map((p) => ({
+                      label: p.stats.riotId.label,
+                      score: p.score,
+                      rankTier: p.stats.rank?.tierName ?? null,
+                      rr: p.stats.rank?.rr ?? null,
+                      peak: p.stats.rank?.peakTierName ?? null,
+                      acs: p.stats.acs,
+                      kd: p.stats.kd,
+                      kda: p.stats.kda,
+                      adr: p.stats.adr,
+                      winPct: p.stats.winPct,
+                      hsPct: p.stats.hsPct,
+                      matches: p.stats.matches,
+                      wins: p.stats.wins,
+                      losses: p.stats.losses,
+                      topAgent: p.stats.topAgent,
+                      streak: p.stats.streak ? `${p.stats.streak.count}${p.stats.streak.type}` : null,
+                    })),
+                  }}
+                />
+              ),
+            },
+          ]}
         />
         <p className="mt-3 text-center text-[11px] tracking-[0.2em] text-zinc-600">
           SAMPLE: {players.map((p) => `${p.stats.riotId.label} ${p.stats.matches}`).join(" · ")} MATCHES
@@ -347,30 +386,6 @@ export default async function ResultPage({
             ))}
           </ul>
         </section>
-
-        <JudgesSection
-          payload={{
-            windowLabel: top.stats.windowLabel,
-            players: players.map((p) => ({
-              label: p.stats.riotId.label,
-              score: p.score,
-              rankTier: p.stats.rank?.tierName ?? null,
-              rr: p.stats.rank?.rr ?? null,
-              peak: p.stats.rank?.peakTierName ?? null,
-              acs: p.stats.acs,
-              kd: p.stats.kd,
-              kda: p.stats.kda,
-              adr: p.stats.adr,
-              winPct: p.stats.winPct,
-              hsPct: p.stats.hsPct,
-              matches: p.stats.matches,
-              wins: p.stats.wins,
-              losses: p.stats.losses,
-              topAgent: p.stats.topAgent,
-              streak: p.stats.streak ? `${p.stats.streak.count}${p.stats.streak.type}` : null,
-            })),
-          }}
-        />
 
         <div className="mt-10 flex items-center gap-4 justify-center">
           <ShareButton />
