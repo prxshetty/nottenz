@@ -35,7 +35,34 @@ export interface RankInfo {
   lifetimePrestige?: number;
   /** Per-act end-of-act ranks, newest first as returned by the API. */
   seasonal?: SeasonalLine[];
+  /** Small rank crest (valorant-api.com), enriched server-side. */
+  iconUrl?: string | null;
+  peakIconUrl?: string | null;
 }
+
+export interface RecentGame {
+  id: string;
+  date: string;
+  map: string;
+  agentName: string;
+  agentUuid: string | null;
+  agentImageUrl: string | null;
+  won: boolean;
+  /** Round score from this player's perspective, e.g. "13-7". */
+  roundScore: string;
+  rounds: number;
+  kills: number;
+  deaths: number;
+  assists: number;
+  acs: number;
+  adr: number;
+  hsPct: number;
+  bodyPct: number;
+  damageMade: number;
+  damageReceived: number;
+}
+
+export type Confidence = "LOW" | "MEDIUM" | "HIGH";
 
 export interface AgentLine {
   name: string;
@@ -102,6 +129,8 @@ export interface PlayerWindowStats {
   /** Every map played in this window, by games played. */
   maps: MapLine[];
   bestGame: BestGame | null;
+  /** Most recent stored competitive games (newest first, max 10), independent of window. */
+  recentGames: RecentGame[];
 }
 
 export interface ScoreComponent {
@@ -116,10 +145,10 @@ export interface ScoredPlayer {
   stats: PlayerWindowStats;
   score: number;
   breakdown: ScoreComponent[];
+  confidence: Confidence;
 }
 
 export interface Comparison {
   /** Players sorted by score, highest first. */
   players: ScoredPlayer[];
-  roast: string[];
 }

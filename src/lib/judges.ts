@@ -76,6 +76,14 @@ function fmt(n: number, digits = 0): string {
   return Number.isFinite(n) ? n.toFixed(digits) : "0";
 }
 
+/** Bump whenever personas/format change so cached verdicts don't go stale. */
+export const JUDGE_PROMPT_VERSION = 2;
+
+function sampleNote(payload: JudgePayload): string {
+  const sizes = payload.players.map((p) => `${p.label}: ${p.matches} matches`).join("; ");
+  return `Sample sizes — ${sizes}. Account for unequal samples: discount edges from small samples, and say when your verdict is provisional.`;
+}
+
 const JSON_INSTRUCTION = [
   'Reply with ONLY a JSON object (no markdown fences, no other text):',
   '{"winner":"<exact player label you pick>","title":"<max 6 words headline>","body":"<at most 3 short sentences>"}',
@@ -92,6 +100,7 @@ export function buildPrompt(judge: JudgeMeta, payload: JudgePayload): { system: 
       user: [
         `Valorant player comparison (${payload.windowLabel || "this act"}):`,
         ...lines,
+        sampleNote(payload),
         "",
         ...JSON_INSTRUCTION,
       ].join("\n"),
@@ -118,6 +127,7 @@ export function buildPrompt(judge: JudgeMeta, payload: JudgePayload): { system: 
   const user = [
     `Valorant player comparison (${payload.windowLabel || "this act"}):`,
     ...lines,
+    sampleNote(payload),
     "",
     ...JSON_INSTRUCTION,
   ].join("\n");

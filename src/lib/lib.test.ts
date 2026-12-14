@@ -4,8 +4,10 @@ import { parsePlayerInput, parsePlayers, parseWindow } from "./parse.ts";
 import { aggregateMatches, selectWindow } from "./aggregate.ts";
 import { scorePlayer } from "./score.ts";
 import { normalizeRankV1, normalizeRankV3 } from "./henrik.ts";
-import { generateRoast } from "./roast.ts";
 import { normalizeAgents, resolveAgentImage } from "./agents.ts";
+import { halfAverages, summarizeRecentGames } from "./recent.ts";
+import { normalizeRankIcons } from "./ranks.ts";
+import { confidenceFor } from "./score.ts";
 import { mergeHistory } from "./history.ts";
 import { buildPrompt, JUDGES, parseJudgeOutput, parseWinner, validateJudgePayload } from "./judges.ts";
 import type { StoredMatch } from "./henrik.ts";
@@ -160,35 +162,50 @@ describe("scorePlayer", () => {
   });
 });
 
-describe("generateRoast (3 players)", () => {
-  it("cooks last place, calls out rank fraud and differing samples", () => {
-    const mk = (label: string, over: Record<string, unknown>) => {
-      const base = aggregateMatches(id, "na", 1, null, Array.from({ length: 6 }, (_, i) =>
-        match(`2026-12-1${i}T00:00:00Z`, "s2")), "act");
-      const [name, tag] = label.split("#");
-      return scorePlayer({
-        ...base,
-        riotId: { name, tag, label },
-        ...(over as object),
-      });
-    };
-    const ace = mk("Ace#1111", {
-      acs: 285, kd: 1.35, kda: 1.85, adr: 175, winPct: 62, hsPct: 39, streak: { type: "W", count: 6 },
-      rank: { tierName: "Diamond 3", tierId: 20, rr: 27, elo: 1727 },
+describe("sample shrinkage + confidence", () => {
+  it("same raw stats: bigger sample scores closer to raw (less shrinkage)", () => {
+    const base = aggregateMatches(id, "na", 1, null, Array.from({ length: 6 }, (_, i) =>
+      match(`2026-12-1${i}T00:00:00Z`, "s2")), "act");
+    const hot = { acs: 280, kd: 1.3, kda: 1.8, adr: 170, winPct: 60, hsPct: 38 };
+    const small = scorePlayer({ ...base, ...hot, matches: 10 });
+    const large = scorePlayer({ ...base, ...hot, matches: 200 });
+    assert.ok(large.score > small.score, `${large.score} > ${small.score}`);
+    assert.equal(small.confidence, "LOW");
+    assert.equal(large.confidence, "HIGH");
+    assert.equal(confidenceFor(30), "MEDIUM");
+    assert.equal(confidenceFor(80), "HIGH");
+  });
+});
+
+describe("recent games", () => {
+  it("caps at 10 newest-first with computed rates and split halves", () => {
+    const many = Array.from({ length: 14 }, (_, i) =>
+      match(`2026-12-${String(14 - i).padStart(2, "0")}T00:00:00Z`, "s2", { kills: 10 + i, deaths: 10 }, [13, 7]));
+    const games = summarizeRecentGames(many, 10);
+    assert.equal(games.length, 10);
+    assert.equal(games[0].kills, 10); // newest first
+    assert.equal(games[0].acs, 200);
+    assert.equal(games[0].won, true);
+    assert.equal(games[0].roundScore, "13-7");
+    const halves = halfAverages(games, "kd");
+    // recent5 kills 10..14 (avg12, deaths10) -> 60/50=1.2 ; previous5 kills 15..19 -> 85/50=1.7
+    assert.equal(halves.recent, 1.2);
+    assert.equal(halves.previous, 1.7);
+    assert.equal(summarizeRecentGames([], 10).length, 0);
+  });
+});
+
+describe("rank icons", () => {
+  it("uses latest episode dataset and maps tier -> small icon", () => {
+    const map = normalizeRankIcons({
+      data: [
+        { tiers: [{ tier: 20, smallIcon: "old/d20.png" }] },
+        { tiers: [{ tier: 20, smallIcon: "new/d20.png", largeIcon: "new/d20L.png" }, { tier: 24, smallIcon: "new/r.png" }] },
+      ],
     });
-    const mid = mk("Mid#2222", {
-      acs: 230, kd: 1.05, kda: 1.4, adr: 145, winPct: 52, hsPct: 30, matches: 7,
-      rank: { tierName: "Radiant", tierId: 24, rr: 500, elo: 2900 },
-    });
-    const last = mk("Last#3333", { acs: 155, kd: 0.72, kda: 0.95, adr: 105, winPct: 38, hsPct: 16, matches: 9 });
-    const lines = generateRoast([last, ace, mid]);
-    const text = lines.join("\n");
-    assert.match(text, /Ace#1111|Ace/);
-    assert.match(text, /✓|dead last/);
-    assert.match(text, /Last finished dead last/);
-    assert.match(text, /higher rank, lower score/i);
-    assert.match(text, /6-game win streak/);
-    assert.match(text, /Sample sizes: 6 \/ 7 \/ 9|Sample sizes:/);
+    assert.equal(map.get(20)?.small, "new/d20.png");
+    assert.equal(map.get(24)?.small, "new/r.png");
+    assert.equal(normalizeRankIcons(null).size, 0);
   });
 });
 
@@ -275,6 +292,7 @@ describe("judges", () => {
       assert.match(user, /Ace#1111/);
       assert.match(user, /"winner":/);
       assert.match(user, /This Act \(e11a6\)/);
+      assert.match(user, /Sample sizes — Ace#1111: 100 matches/);
     }
   });
 });

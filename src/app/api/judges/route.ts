@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { JUDGES, validateJudgePayload, type JudgePayload } from "@/lib/judges";
+import { JUDGES, JUDGE_PROMPT_VERSION, validateJudgePayload, type JudgePayload } from "@/lib/judges";
 import { kvGet, kvSet } from "@/lib/kv";
 import { callJudge, type JudgeResult } from "@/lib/nvidia";
 
@@ -46,7 +46,9 @@ export async function POST(req: Request) {
     return Response.json({ error: "judges not configured" }, { status: 503 });
   }
 
-  const hash = createHash("sha256").update(JSON.stringify(payload)).digest("hex");
+  const hash = createHash("sha256")
+    .update(JSON.stringify({ v: JUDGE_PROMPT_VERSION, payload }))
+    .digest("hex");
   const encoder = new TextEncoder();
 
   const stream = new ReadableStream<Uint8Array>({

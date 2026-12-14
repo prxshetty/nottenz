@@ -1,12 +1,13 @@
 import Link from "next/link";
-import ComparisonGraph from "@/components/ComparisonGraph";
+import ComparisonGraph, { PLAYER_COLORS } from "@/components/ComparisonGraph";
+import Footer from "@/components/Footer";
 import HistoryRecorder from "@/components/HistoryRecorder";
 import JudgesSection from "@/components/JudgesSection";
+import RecentGamesTab from "@/components/RecentGamesTab";
 import ResultTabs from "@/components/ResultTabs";
 import ShareButton from "@/components/ShareButton";
 import { comparePlayers, HenrikError, InsufficientMatchesError } from "@/lib/compare";
 import { MAX_PLAYERS, parsePlayers, parseWindow } from "@/lib/parse";
-import { verdictHeadline } from "@/lib/roast";
 import type { ScoredPlayer } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -86,6 +87,10 @@ function PlayerCard({ player, place, detailed = false }: { player: ScoredPlayer;
           <span className={`font-display text-xl shrink-0 ${isWinner ? "text-valorant" : "text-zinc-600"}`}>#{place}</span>
         </div>
         <p className="mt-1 text-xs tracking-[0.15em] text-zinc-400 text-left">
+          {r?.iconUrl && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={r.iconUrl} alt={r.tierName} className="inline-block h-6 w-6 align-[-7px] mr-1.5" loading="lazy" />
+          )}
           {r ? `${r.tierName.toUpperCase()} · ${r.rr} RR` : "UNRANKED / UNKNOWN"}
           {r?.lastChange !== undefined && (
             <span className={r.lastChange >= 0 ? "text-zinc-200" : "text-valorant"}> ({signed(r.lastChange, 0)} last)</span>
@@ -93,6 +98,10 @@ function PlayerCard({ player, place, detailed = false }: { player: ScoredPlayer;
         </p>
         {r?.peakTierName && (
           <p className="text-[11px] tracking-widest text-zinc-500 text-left">
+            {r.peakIconUrl && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={r.peakIconUrl} alt={r.peakTierName} className="inline-block h-4 w-4 align-[-4px] mr-1" loading="lazy" />
+            )}
             PEAK {r.peakTierName.toUpperCase()}{r.peakSeasonShort ? ` · ${r.peakSeasonShort}` : ""}{r.peakRr !== undefined ? ` · ${r.peakRr} RR` : ""}
           </p>
         )}
@@ -103,7 +112,9 @@ function PlayerCard({ player, place, detailed = false }: { player: ScoredPlayer;
         </p>
 
         <p className={`font-display text-6xl sm:text-7xl mt-4 text-left ${isWinner ? "text-valorant" : "text-zinc-300"}`}>{player.score}</p>
-        <p className="text-[11px] tracking-[0.3em] text-zinc-500 text-left">{isWinner ? "WINNER" : "SCORE"}</p>
+        <p className="text-[11px] tracking-[0.3em] text-zinc-500 text-left">
+          {isWinner ? "WINNER" : "SCORE"} · {player.confidence} CONFIDENCE ({s.matches} MATCHES)
+        </p>
 
         <div className="mt-4 space-y-1.5">
           {player.breakdown.map((c) => (
@@ -125,6 +136,18 @@ function PlayerCard({ player, place, detailed = false }: { player: ScoredPlayer;
           <div className="flex justify-between"><dt className="tracking-widest text-zinc-500">RECORD</dt><dd className="text-zinc-200 font-semibold">{s.wins}W – {s.losses}L · {fmt(s.winPct)}%</dd></div>
           <div className="flex justify-between"><dt className="tracking-widest text-zinc-500">DMG DIFF</dt><dd className="text-zinc-200 font-semibold">{signed(s.damageDiffPerRound)}/rnd</dd></div>
           <div className="flex justify-between"><dt className="tracking-widest text-zinc-500">K / D / A (TOT)</dt><dd className="text-zinc-200 font-semibold">{s.killsTotal} / {s.deathsTotal} / {s.assistsTotal}</dd></div>
+          {r && (r.rankProtectionShields ?? 0) > 0 && (
+            <div className="flex justify-between"><dt className="tracking-widest text-zinc-500">RANK SHIELDS</dt><dd className="text-zinc-200 font-semibold">×{r.rankProtectionShields}</dd></div>
+          )}
+          {r && (r.gamesNeededForRating ?? 0) > 0 && (
+            <div className="flex justify-between"><dt className="tracking-widest text-zinc-500">PLACEMENT IN</dt><dd className="text-zinc-200 font-semibold">{r.gamesNeededForRating} games</dd></div>
+          )}
+          {r && (r.gamesNeededForLeaderboard ?? 0) > 0 && (
+            <div className="flex justify-between"><dt className="tracking-widest text-zinc-500">LEADERBOARD IN</dt><dd className="text-zinc-200 font-semibold">{r.gamesNeededForLeaderboard} games</dd></div>
+          )}
+          {r?.latestMap && (
+            <div className="flex justify-between"><dt className="tracking-widest text-zinc-500">LAST RANKED</dt><dd className="text-zinc-200 font-semibold">{r.latestMap}{r.latestDate ? ` · ${r.latestDate.slice(0, 10)}` : ""}</dd></div>
+          )}
           {s.bestGame && (
             <div className="flex justify-between gap-2"><dt className="tracking-widest text-zinc-500 shrink-0">BEST GAME</dt><dd className="text-zinc-200 font-semibold text-right">{s.bestGame.kills} kills · {fmt(s.bestGame.acs)} ACS · {s.bestGame.map} ({s.bestGame.date}) {s.bestGame.won ? "W" : "L"}</dd></div>
           )}
@@ -282,12 +305,8 @@ export default async function ResultPage({
     );
   }
 
-  const { players, roast } = comparison;
+  const { players } = comparison;
   const top = players[0];
-  const second = players[1];
-  const tiedTop = second && top.score === second.score;
-  const winnerName = tiedTop ? null : top.stats.riotId.name;
-  const diff = second ? top.score - second.score : 0;
 
   return (
     <main className="min-h-screen">
@@ -304,11 +323,7 @@ export default async function ResultPage({
         <span className="text-[10px] sm:text-[11px] tracking-[0.3em] text-zinc-500 truncate pl-4">{top.stats.windowLabel.toUpperCase()}</span>
       </header>
 
-      <div className="max-w-6xl mx-auto px-6 pb-20">
-        <h1 className="font-display text-center leading-[0.95] text-4xl sm:text-6xl mt-6">
-          {verdictHeadline(winnerName, diff, players.length)}
-        </h1>
-
+      <div className="max-w-6xl mx-auto px-6 pb-16">
         <ResultTabs
           tabs={[
             {
@@ -341,6 +356,20 @@ export default async function ResultPage({
                     <StatTable players={players} />
                   </div>
                 </>
+              ),
+            },
+            {
+              id: "games",
+              label: "LAST 10",
+              content: (
+                <RecentGamesTab
+                  players={players.map((p, i) => ({
+                    label: p.stats.riotId.label,
+                    name: p.stats.riotId.name,
+                    color: PLAYER_COLORS[i % PLAYER_COLORS.length],
+                    games: p.stats.recentGames,
+                  }))}
+                />
               ),
             },
             {
@@ -378,15 +407,6 @@ export default async function ResultPage({
           SAMPLE: {players.map((p) => `${p.stats.riotId.label} ${p.stats.matches}`).join(" · ")} MATCHES
         </p>
 
-        <section className="mt-10 border-l-4 border-valorant bg-panel p-6">
-          <p className="text-xs font-bold tracking-[0.3em] text-valorant mb-3">THE VERDICT</p>
-          <ul className="space-y-2.5 text-base sm:text-lg leading-relaxed">
-            {roast.map((line, i) => (
-              <li key={i}>{line}</li>
-            ))}
-          </ul>
-        </section>
-
         <div className="mt-10 flex items-center gap-4 justify-center">
           <ShareButton />
           <span className="text-zinc-700">·</span>
@@ -398,6 +418,7 @@ export default async function ResultPage({
           </Link>
         </div>
       </div>
+      <Footer />
     </main>
   );
 }

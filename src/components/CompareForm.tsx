@@ -72,7 +72,7 @@ export default function CompareForm() {
         const isOpen = openIndex === i;
         return (
           <div key={i}>
-            <label htmlFor={`player-${i}`} className="flex items-center justify-between text-xs font-bold tracking-[0.25em] text-valorant mb-2">
+            <label htmlFor={`player-${i}`} className="font-display flex items-center justify-between text-xs tracking-[0.18em] text-valorant mb-2">
               <span>PLAYER {i + 1}</span>
               {players.length > 2 && (
                 <button
@@ -156,24 +156,27 @@ export default function CompareForm() {
         );
       })}
 
-      <div className="flex flex-col sm:flex-row sm:items-end gap-3">
-        <button
-          type="button"
-          onClick={addPlayer}
-          disabled={players.length >= MAX_PLAYERS}
-          className="shrink-0 text-xs font-bold tracking-[0.2em] border border-line hover:border-valorant disabled:opacity-40 disabled:hover:border-line bg-panel px-4 py-2.5 transition-colors"
-        >
-          + ADD ANOTHER PLAYER
-        </button>
+      <div className="flex flex-col sm:flex-row gap-3">
+        <div className="shrink-0">
+          <span className="font-display block text-[11px] tracking-[0.18em] text-zinc-500 mb-1.5">MORE PLAYERS</span>
+          <button
+            type="button"
+            onClick={addPlayer}
+            disabled={players.length >= MAX_PLAYERS}
+            className="h-[41px] w-full sm:w-auto flex items-center justify-center shrink-0 text-xs font-bold tracking-[0.2em] border border-line hover:border-valorant active:bg-panel disabled:opacity-40 disabled:hover:border-line bg-panel px-4 transition-colors"
+          >
+            + ADD ANOTHER PLAYER
+          </button>
+        </div>
         <div className="flex-1 min-w-0">
-          <span className="block text-[10px] font-bold tracking-[0.25em] text-zinc-500 mb-1.5">COMPARE</span>
-          <div className="flex border border-line">
+          <span className="font-display block text-[11px] tracking-[0.18em] text-zinc-500 mb-1.5">COMPARE</span>
+          <div className="flex h-[41px] border border-line">
             {WINDOWS.map((w) => (
               <button
                 key={w.key}
                 type="button"
                 onClick={() => setWindowKey(w.key)}
-                className={`flex-1 px-2 py-2.5 text-xs sm:text-sm font-semibold transition-colors ${
+                className={`flex-1 h-full px-2 text-xs sm:text-sm font-semibold transition-colors ${
                   windowKey === w.key ? "bg-valorant text-white" : "bg-panel text-zinc-400 hover:text-white"
                 }`}
               >
@@ -192,7 +195,7 @@ export default function CompareForm() {
       >
         EXPOSE THE FRAUDS
       </button>
-      <p className="text-center text-xs tracking-[0.2em] text-zinc-600">
+      <p className="font-display text-center text-xs tracking-[0.3em] text-zinc-600">
         NO LOGIN. NO EXCUSES. JUST STATS.
       </p>
     </form>

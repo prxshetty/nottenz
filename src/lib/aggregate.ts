@@ -7,6 +7,7 @@ import type {
   RiotId,
   WindowKey,
 } from "./types";
+import { summarizeRecentGames } from "./recent";
 import { windowLabel } from "./parse";
 
 export class InsufficientMatchesError extends Error {
@@ -155,7 +156,7 @@ export function aggregateMatches(
     region,
     accountLevel,
     rank,
-    windowLabel: windowLabel(window, seasonShort),
+    windowLabel: windowLabel(window),
     matches: slice.length,
     wins,
     losses: slice.length - wins,
@@ -184,5 +185,6 @@ export function aggregateMatches(
     agents,
     maps,
     bestGame,
+    recentGames: summarizeRecentGames(matches, 10),
   };
 }

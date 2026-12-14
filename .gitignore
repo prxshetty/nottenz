@@ -4,3 +4,8 @@
 node_modules/
 .next/
 *.tsbuildinfo
+.DS_Store
+
+# Large source images (optimized derivatives live in public/)
+footer_nottenz.png
+watermark.png

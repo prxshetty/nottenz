@@ -70,8 +70,8 @@ export function parseWindow(raw: string | string[] | undefined): WindowKey {
   return v === "20" || v === "50" ? v : "act";
 }
 
-export function windowLabel(w: WindowKey, seasonShort?: string): string {
+export function windowLabel(w: WindowKey): string {
   if (w === "20") return "Last 20 matches";
   if (w === "50") return "Last 50 matches";
-  return seasonShort ? `This Act (${seasonShort})` : "This Act";
+  return "This Act";
 }
