@@ -135,7 +135,7 @@ function PlayerCard({
         </div>
         <p className="mt-1.5 text-[11px] tracking-widest text-zinc-500 text-left">
           {!r && "UNRANKED / UNKNOWN · "}
-          {s.region.toUpperCase()}
+          LVL {s.accountLevel} · {s.region.toUpperCase()}
           {r?.lastChange !== undefined && (
             <span className={r.lastChange >= 0 ? "text-zinc-200" : "text-valorant"}> ({signed(r.lastChange, 0)} last)</span>
           )}
@@ -157,17 +157,21 @@ function PlayerCard({
           </div>
         </div>
 
-        <div className="mt-4 space-y-1.5">
-          {player.breakdown.map((c) => (
-            <div key={c.key} className="flex items-center gap-2 text-[11px]">
-              <span className="w-20 shrink-0 text-zinc-500 font-bold tracking-wider">{c.label}</span>
-              <div className="flex-1 h-1.5 bg-ink">
-                <div className="h-full bg-zinc-400" style={{ width: `${c.value}%` }} />
+        {detailed && (
+          <div className="mt-4 space-y-1.5">
+            {player.breakdown.map((c) => (
+              <div key={c.key} className="flex items-center gap-2 text-[11px]">
+                <span className="w-20 shrink-0 text-zinc-500 font-bold tracking-wider">{c.label}</span>
+                <div className="flex-1 h-1.5 bg-ink">
+                  <div className="h-full bg-zinc-400" style={{ width: `${c.value}%` }} />
+                </div>
+                <span className="w-12 text-right tabular-nums text-zinc-400">
+                  {c.value}<span className="text-zinc-600">/100</span>
+                </span>
               </div>
-              <span className="w-8 text-right tabular-nums text-zinc-400">{c.value}</span>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
 
         <FormChips form={s.recentForm} streak={s.streak} />
 

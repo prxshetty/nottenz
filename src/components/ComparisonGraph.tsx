@@ -54,10 +54,12 @@ export default function ComparisonGraph({ players }: { players: ScoredPlayer[] }
       </div>
       <div className="space-y-4">
         {METRICS.map((m) => {
-          const fieldMax = Math.max(maxOf(m.get), m.max * 0.4);
+          const fieldMax = m.max; // bars are out of a fixed ceiling per metric
           return (
             <div key={m.label}>
-              <p className="text-[11px] font-bold tracking-[0.25em] text-zinc-500 mb-1.5">{m.label}</p>
+              <p className="text-[11px] font-bold tracking-[0.25em] text-zinc-500 mb-1.5">
+                {m.label} <span className="text-zinc-600 tracking-normal">/ {m.max}</span>
+              </p>
               <div className="space-y-1">
                 {players.map((p, i) => {
                   const v = m.get(p);
