@@ -35,6 +35,7 @@ export function selectWindow(matches: StoredMatch[], window: WindowKey): { slice
 export interface AggregateExtras {
   cardUrl?: string | null;
   cardSmallUrl?: string | null;
+  perfMap?: Map<string, import("./recent").PerfInfo>;
 }
 
 function wonMatch(m: StoredMatch): boolean {
@@ -185,6 +186,7 @@ export function aggregateMatches(
     agents,
     maps,
     bestGame,
-    recentGames: summarizeRecentGames(matches, 10),
+    recentGames: summarizeRecentGames(matches, 10, extras.perfMap),
+    agentSummaries: [],
   };
 }

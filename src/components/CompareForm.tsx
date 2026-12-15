@@ -31,7 +31,7 @@ export default function CompareForm() {
     if (players.length < MAX_PLAYERS) setPlayers((prev) => [...prev, ""]);
   }
   function removePlayer(i: number) {
-    if (players.length <= 2) return;
+    if (players.length <= 1) return;
     setPlayers((prev) => prev.filter((_, j) => j !== i));
     setOpenIndex(null);
   }
@@ -46,17 +46,18 @@ export default function CompareForm() {
   function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     const trimmed = players.map((p) => p.trim());
-    if (trimmed.some((p) => !p)) {
-      setError("Every player slot needs a name. Fill them or remove the empty ones.");
+    const filled = trimmed.filter(Boolean);
+    if (!filled.length) {
+      setError("Player one is required — everyone else is optional.");
       return;
     }
     setError(null);
-    const labels = trimmed
+    const labels = filled
       .map((t) => parsePlayerInput(t)?.label)
       .filter((l): l is string => !!l);
     if (labels.length) setHistory(savePlayersToHistory(labels));
     const qs = new URLSearchParams();
-    for (const p of trimmed) qs.append("p", p);
+    for (const p of filled) qs.append("p", p);
     qs.set("window", windowKey);
     router.push(`/result?${qs.toString()}`);
   }
@@ -73,8 +74,11 @@ export default function CompareForm() {
         return (
           <div key={i}>
             <label htmlFor={`player-${i}`} className="font-display flex items-center justify-between text-xs tracking-[0.18em] text-valorant mb-2">
-              <span>PLAYER {i + 1}</span>
-              {players.length > 2 && (
+              <span>
+                PLAYER {i + 1}
+                {i > 0 && <span className="ml-2 text-[9px] tracking-[0.2em] text-zinc-600">OPTIONAL</span>}
+              </span>
+              {players.length > 1 && (
                 <button
                   type="button"
                   onClick={() => removePlayer(i)}
@@ -107,16 +111,9 @@ export default function CompareForm() {
                 spellCheck={false}
                 className={inputCls}
               />
-              {isOpen && (
+              {isOpen && history.length > 0 && suggestions.length > 0 && (
                 <div className="absolute left-0 right-0 top-full z-30 mt-1 max-h-60 overflow-auto border border-line bg-panel shadow-2xl shadow-black/60">
-                  {history.length === 0 ? (
-                    <p className="px-4 py-3 text-sm text-zinc-500">
-                      No recent players yet — searched players will show up here.
-                    </p>
-                  ) : suggestions.length === 0 ? (
-                    <p className="px-4 py-3 text-sm text-zinc-500">No matches in your recent players.</p>
-                  ) : (
-                    suggestions.map((h) => (
+                  {suggestions.map((h) => (
                       <div key={h.label} className="flex items-center hover:bg-ink">
                         <button
                           type="button"
@@ -147,8 +144,7 @@ export default function CompareForm() {
                           ✕
                         </button>
                       </div>
-                    ))
-                  )}
+                  ))}
                 </div>
               )}
             </div>

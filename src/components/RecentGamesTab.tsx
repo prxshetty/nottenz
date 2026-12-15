@@ -3,7 +3,6 @@
 import { useMemo, useState } from "react";
 import { halfAverages, metricValue, type RecentMetric } from "@/lib/recent";
 import type { RecentGame } from "@/lib/types";
-import { PLAYER_COLORS } from "./ComparisonGraph";
 
 export interface RecentPlayerInput {
   label: string;
@@ -133,12 +132,36 @@ function HalfSplit({
   );
 }
 
+function timeAgo(iso: string): string {
+  const t = Date.parse(iso);
+  if (Number.isNaN(t)) return "";
+  const mins = Math.max(0, Math.floor((Date.now() - t) / 60000));
+  if (mins < 60) return `${mins}m ago`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours}h ago`;
+  return `${Math.floor(hours / 24)}d ago`;
+}
+
+function StatCol({ label, value, className = "" }: { label: string; value: string; className?: string }) {
+  return (
+    <div className="shrink-0 text-right">
+      <p className="text-[9px] font-bold tracking-widest text-zinc-500">{label}</p>
+      <p className={`text-sm font-bold tabular-nums ${className}`}>{value}</p>
+    </div>
+  );
+}
+
 const DETAIL_METRICS: {
   label: string;
   get: (g: RecentGame) => number;
   format: (n: number) => string;
   lowerIsBetter?: boolean;
+  perfOnly?: boolean;
 }[] = [
+  { label: "PERF SCORE", get: (g) => g.perfScore ?? -1, format: (n) => (n < 0 ? "—" : Math.round(n).toString()), perfOnly: true },
+  { label: "COMBAT SCORE", get: (g) => g.score, format: (n) => Math.round(n).toLocaleString() },
+  { label: "ECON / ROUND", get: (g) => g.econAvg ?? -1, format: (n) => (n < 0 ? "—" : Math.round(n).toLocaleString()), perfOnly: true },
+  { label: "ABILITY CASTS", get: (g) => g.abilityCasts ?? -1, format: (n) => (n < 0 ? "—" : Math.round(n).toString()), perfOnly: true },
   { label: "ACS", get: (g) => g.acs, format: (n) => Math.round(n).toString() },
   { label: "K/D", get: (g) => g.kills / (g.deaths || 1), format: (n) => n.toFixed(2) },
   { label: "K/A/D", get: (g) => (g.kills + g.assists) / (g.deaths || 1), format: (n) => n.toFixed(2) },
@@ -232,7 +255,7 @@ export default function RecentGamesTab({ players }: { players: RecentPlayerInput
                 type="button"
                 onClick={() => setExpanded(isOpen ? null : slot)}
                 aria-expanded={isOpen}
-                className="w-full text-left px-4 py-3 hover:bg-panel transition-colors"
+                className="w-full text-left px-4 py-2.5 hover:bg-panel transition-colors"
               >
                 <span className="flex items-center justify-between gap-3">
                   <span className="text-[11px] font-bold tracking-[0.25em] text-zinc-500">
@@ -242,36 +265,84 @@ export default function RecentGamesTab({ players }: { players: RecentPlayerInput
                   </span>
                   <span className={`text-zinc-500 text-xs transition-transform ${isOpen ? "rotate-180" : ""}`}>▾</span>
                 </span>
-                <span className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                  {players.map((p, pi) => {
-                    const g = gamesAtSlot[pi];
-                    if (!g) {
-                      return (
-                        <span key={pi} className="flex items-center gap-2 text-xs text-zinc-600 min-w-0" style={{ opacity: selected !== null && selected !== pi ? 0.25 : 1 }}>
-                          <span className="h-7 w-7 rounded-full bg-ink border border-line shrink-0" />
-                          <span className="truncate">{p.name}: no game</span>
-                        </span>
-                      );
-                    }
-                    return (
-                      <span key={pi} className="flex items-center gap-2 text-xs min-w-0" style={{ opacity: selected !== null && selected !== pi ? 0.25 : 1 }}>
-                        {g.agentImageUrl ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img src={g.agentImageUrl} alt={g.agentName} className="h-7 w-7 rounded-full object-cover bg-ink shrink-0" loading="lazy" />
-                        ) : (
-                          <span className="h-7 w-7 rounded-full bg-ink border border-line shrink-0" />
-                        )}
-                        <span className={`font-bold px-1.5 py-0.5 shrink-0 ${g.won ? "bg-zinc-200 text-zinc-900" : "bg-red-950 text-red-400"}`}>
-                          {g.won ? "W" : "L"}
-                        </span>
-                        <span className="truncate text-zinc-300">
-                          {p.name} · {g.agentName} · {g.map} · {g.kills}/{g.deaths}/{g.assists} · {Math.round(g.acs)} ACS
-                        </span>
-                      </span>
-                    );
-                  })}
-                </span>
               </button>
+              <div>
+                {players.map((p, pi) => {
+                  const g = gamesAtSlot[pi];
+                  const dim = selected !== null && selected !== pi;
+                  if (!g) {
+                    return (
+                      <div key={pi} className="flex items-center gap-3 border-t border-line px-4 py-3 text-xs text-zinc-600" style={{ opacity: dim ? 0.25 : 1 }}>
+                        <span className="h-12 w-12 rounded-md bg-ink border border-line shrink-0" />
+                        <span className="truncate">{p.name}: no game in this slot</span>
+                      </div>
+                    );
+                  }
+                  const kd = g.deaths ? g.kills / g.deaths : g.kills;
+                  const dd = g.rounds ? (g.damageMade - g.damageReceived) / g.rounds : 0;
+                  return (
+                    <div
+                      key={pi}
+                      className="relative flex items-center gap-3 border-t border-line px-4 py-3"
+                      style={{
+                        background: g.won ? "rgba(53,242,166,0.055)" : "rgba(255,70,85,0.045)",
+                        opacity: dim ? 0.18 : 1,
+                      }}
+                    >
+                      <span
+                        className="absolute inset-y-0 left-0 w-1"
+                        style={{ backgroundColor: g.won ? "#35f2a6" : "#ff4655" }}
+                      />
+                      {g.agentImageUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={g.agentImageUrl} alt={g.agentName} className="h-12 w-12 rounded-md object-cover bg-ink shrink-0" loading="lazy" />
+                      ) : (
+                        <span className="h-12 w-12 rounded-md bg-ink border border-line shrink-0" />
+                      )}
+                      <div className="min-w-[118px] shrink-0">
+                        <p className="flex items-center gap-1.5 text-[10px] text-zinc-500 truncate">
+                          <span className="h-2 w-2 shrink-0" style={{ backgroundColor: p.color }} />
+                          <span className="truncate">
+                            {p.name} · {timeAgo(g.startedAt)} {"//"} {g.mode}
+                          </span>
+                        </p>
+                        <p className="font-bold flex items-center gap-2">
+                          <span className="truncate">{g.map}</span>
+                          {g.tierIconUrl && (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={g.tierIconUrl} alt="" className="h-6 w-6 shrink-0" loading="lazy" />
+                          )}
+                        </p>
+                      </div>
+                      <div className="flex flex-1 items-center justify-end gap-4 sm:gap-6 min-w-0">
+                        <StatCol
+                          label={g.perfScore != null ? "PERF" : "SCORE"}
+                          value={g.perfScore != null ? Math.round(g.perfScore).toString() : g.score.toLocaleString()}
+                          className="text-white"
+                        />
+                        <StatCol label="K/D" value={kd.toFixed(1)} className={kd >= 1 ? "text-[#35f2a6]" : "text-red-400"} />
+                        <div className="hidden md:block shrink-0 text-right">
+                          <p className="text-[9px] font-bold tracking-widest text-zinc-500">K/D/A</p>
+                          <p className="text-sm font-bold tabular-nums text-zinc-100">
+                            {g.kills} <span className="text-zinc-600">/</span> {g.deaths} <span className="text-zinc-600">/</span> {g.assists}
+                          </p>
+                        </div>
+                        <div className="hidden lg:block shrink-0 text-right">
+                          <p className="text-[9px] font-bold tracking-widest text-zinc-500">DDΔ</p>
+                          <p className="text-sm font-bold tabular-nums text-zinc-100">{`${dd >= 0 ? "+" : ""}${Math.round(dd)}`}</p>
+                        </div>
+                        <StatCol label="ACS" value={Math.round(g.acs).toString()} className="text-white" />
+                        <div className="w-[76px] shrink-0 text-right">
+                          <p className="font-display text-sm leading-tight" style={{ color: g.won ? "#35f2a6" : "#ff4655" }}>
+                            {g.won ? "VICTORY" : "DEFEAT"}
+                          </p>
+                          <p className="text-[11px] tabular-nums text-zinc-400">{g.roundScore.replace("-", " : ")}</p>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
 
               {isOpen && (
                 <div className={`grid gap-3 px-4 pb-4 sm:grid-cols-2 ${players.length > 2 ? "lg:grid-cols-3" : ""}`}>
@@ -286,9 +357,11 @@ export default function RecentGamesTab({ players }: { players: RecentPlayerInput
                         </p>
                         <p className="text-xs text-zinc-500 mt-0.5">
                           {g.agentName} on {g.map} · rounds {g.roundScore} · {g.kills}/{g.deaths}/{g.assists}
+                          {g.hasPerfDetail && g.firstBloods > 0 ? ` · ${g.firstBloods} first bloods` : ""}
+                          {g.perfGrade ? ` · perf grade: ${g.perfGrade}` : ""}
                         </p>
                         <dl className="mt-3 space-y-1.5 text-xs">
-                          {DETAIL_METRICS.map((m) => {
+                          {DETAIL_METRICS.filter((m) => !m.perfOnly || g.hasPerfDetail).map((m) => {
                             const vals = gamesAtSlot.filter((x): x is RecentGame => !!x).map((x) => m.get(x));
                             const best = m.lowerIsBetter ? Math.min(...vals) : Math.max(...vals);
                             const isBest = m.get(g) === best && new Set(vals).size > 1;

@@ -27,3 +27,33 @@ body {
 .animate-pulse-red {
   animation: pulse-red 1s ease-in-out infinite;
 }
+
+@keyframes breathe {
+  0%, 100% { opacity: 0.78; }
+  50% { opacity: 1; }
+}
+.animate-breathe {
+  animation: breathe 6s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-breathe {
+    animation: none;
+  }
+  .sprite-loader {
+    animation: none;
+  }
+}
+
+.sprite-loader {
+  width: 113px;
+  height: 180px;
+  background-image: url("/viper-sprite.webp");
+  background-size: 904px 180px;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+  animation: viper-sprite 0.9s steps(8) infinite;
+}
+@keyframes viper-sprite {
+  from { background-position-x: 0; }
+  to { background-position-x: -904px; }
+}

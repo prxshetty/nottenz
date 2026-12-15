@@ -5,9 +5,10 @@ import { aggregateMatches, selectWindow } from "./aggregate.ts";
 import { scorePlayer } from "./score.ts";
 import { normalizeRankV1, normalizeRankV3 } from "./henrik.ts";
 import { normalizeAgents, resolveAgentImage } from "./agents.ts";
-import { halfAverages, summarizeRecentGames } from "./recent.ts";
+import { halfAverages, indexPerformance, summarizeRecentGames } from "./recent.ts";
 import { normalizeRankIcons } from "./ranks.ts";
 import { confidenceFor } from "./score.ts";
+import { compareAgent, summarizeByAgent } from "./agentCompare.ts";
 import { mergeHistory } from "./history.ts";
 import { buildPrompt, JUDGES, parseJudgeOutput, parseWinner, validateJudgePayload } from "./judges.ts";
 import type { StoredMatch } from "./henrik.ts";
@@ -15,9 +16,9 @@ import type { RiotId } from "./types.ts";
 
 const id: RiotId = { name: "PROBONer", tag: "MAMA", label: "PROBONer#MAMA" };
 
-function match(started: string, season: string, over: Partial<StoredMatch["stats"]> = {}, teamScore: [number, number] = [13, 7]): StoredMatch {
+function match(started: string, season: string, over: Partial<StoredMatch["stats"]> = {}, teamScore: [number, number] = [13, 7], mode = "Competitive"): StoredMatch {
   return {
-    meta: { id: Math.random().toString(), started_at: started, season: { id: season, short: "E26: A6" }, map: { name: "Bind" } },
+    meta: { id: Math.random().toString(), started_at: started, season: { id: season, short: "E26: A6" }, map: { name: "Bind" }, mode },
     stats: {
       character: { id: "omen-uuid", name: "Omen" },
       team: "Blue",
@@ -193,6 +194,41 @@ describe("recent games", () => {
     assert.equal(halves.previous, 1.7);
     assert.equal(summarizeRecentGames([], 10).length, 0);
   });
+
+  it("indexes v4 performance by match id and attaches it", () => {
+    const v4 = {
+      data: [
+        {
+          metadata: { match_id: "m1" },
+          players: [
+            {
+              puuid: "me",
+              performance: { score: 256.8, ratings: { grade: "merit" } },
+              economy: { spent: { average: 2288.4 } },
+              ability_casts: { grenade: 15, ability1: 16, ability2: 48, ultimate: 4 },
+            },
+            { puuid: "other", performance: { score: 100 } },
+          ],
+          rounds: [{ first_blood: { puuid: "me" } }, { first_blood: { puuid: "other" } }, { first_blood: { puuid: "me" } }],
+        },
+      ],
+    };
+    const perf = indexPerformance(v4, "me");
+    assert.equal(perf.get("m1")?.perfScore, 256.8);
+    assert.equal(perf.get("m1")?.perfGrade, "merit");
+    assert.equal(perf.get("m1")?.abilityCasts, 83);
+    assert.equal(perf.get("m1")?.firstBloods, 2);
+    assert.equal(indexPerformance(null, "me").size, 0);
+
+    const stored = [match("2026-12-14T00:00:00Z", "s2")];
+    stored[0].meta.id = "m1";
+    const [g] = summarizeRecentGames(stored, 10, perf);
+    assert.equal(g.perfScore, 256.8);
+    assert.equal(g.hasPerfDetail, true);
+    const [plain] = summarizeRecentGames(stored, 10);
+    assert.equal(plain.perfScore, null);
+    assert.equal(plain.hasPerfDetail, false);
+  });
 });
 
 describe("rank icons", () => {
@@ -250,6 +286,40 @@ describe("history merge", () => {
   });
 });
 
+describe("agent compare", () => {
+  const jettComp = [
+    match("2026-12-14T00:00:00Z", "s2", { character: { id: "jett-uuid", name: "Jett" }, kills: 20, deaths: 10, assists: 5, score: 5000 }),
+    match("2026-12-13T00:00:00Z", "s2", { character: { id: "jett-uuid", name: "Jett" }, kills: 10, deaths: 10, assists: 5, score: 3000 }, [7, 13]),
+  ];
+  const jettUnrated = [
+    match("2026-12-10T00:00:00Z", "s2", { character: { id: "jett-uuid", name: "Jett" }, kills: 5, deaths: 15, assists: 0, score: 1500 }, [13, 7], "Unrated"),
+  ];
+
+  it("splits ranked vs other modes and aggregates rates", () => {
+    const [jett] = summarizeByAgent([...jettComp, ...jettUnrated]);
+    assert.equal(jett.name, "Jett");
+    assert.equal(jett.games, 3);
+    assert.equal(jett.competitive.games, 2);
+    assert.equal(jett.other.games, 1);
+    assert.equal(jett.competitive.kd, 1.5); // 30/20
+    assert.equal(jett.competitive.acs, 200); // 8000/40 rounds
+    assert.equal(jett.competitive.winPct, 50);
+  });
+
+  it("verdict picks the stronger agent player, handles never-played", () => {
+    const [strong] = summarizeByAgent(jettComp);
+    const weak = summarizeByAgent([
+      match("2026-12-14T00:00:00Z", "s2", { character: { id: "jett-uuid", name: "Jett" }, kills: 5, deaths: 20, assists: 2, score: 2000 }, [7, 13]),
+      match("2026-12-13T00:00:00Z", "s2", { character: { id: "jett-uuid", name: "Jett" }, kills: 5, deaths: 20, assists: 2, score: 2000 }, [7, 13]),
+    ])[0];
+    assert.equal(compareAgent(strong, weak).winner, 0);
+    const [strong3] = summarizeByAgent([...jettComp, ...jettUnrated]);
+    assert.equal(compareAgent(strong3, null).winner, 0);
+    assert.equal(compareAgent(null, weak).winner, null); // only 2 games — not credible
+    assert.equal(compareAgent(null, null).winner, null);
+  });
+});
+
 describe("judges", () => {
   const players = [
     { label: "Ace#1111", score: 72, acs: 240, kd: 1.12, kda: 1.5, adr: 152, winPct: 56, hsPct: 31, matches: 100, wins: 56, losses: 44 },
@@ -279,7 +349,8 @@ describe("judges", () => {
     const ok = validateJudgePayload({ players, windowLabel: "This Act" });
     assert.equal(ok?.players.length, 2);
     assert.equal(validateJudgePayload(null), null);
-    assert.equal(validateJudgePayload({ players: [players[0]] }), null);
+    assert.equal(validateJudgePayload({ players: [players[0]] })?.players.length, 1); // solo profile is valid
+    assert.equal(validateJudgePayload({ players: [] }), null);
     assert.equal(validateJudgePayload({ players: [{ label: "nohash" }, players[1]] }), null);
     assert.equal(validateJudgePayload({ players: Array(6).fill(players[0]) }), null);
   });

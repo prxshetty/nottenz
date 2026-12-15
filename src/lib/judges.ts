@@ -91,6 +91,10 @@ const JSON_INSTRUCTION = [
 ];
 
 export function buildPrompt(judge: JudgeMeta, payload: JudgePayload): { system: string; user: string } {
+  const intro =
+    payload.players.length === 1
+      ? `Single Valorant player profile (${payload.windowLabel || "this act"}):`
+      : `Valorant player comparison (${payload.windowLabel || "this act"}):`;
   if (judge.compact) {
     const lines = payload.players.map((p) =>
       `- ${p.label} — score ${Math.round(p.score)}${p.rankTier ? `, ${p.rankTier}` : ""}, ACS ${fmt(p.acs)}, K/D ${fmt(p.kd, 2)}, ADR ${fmt(p.adr)}, Win% ${fmt(p.winPct)}`,
@@ -98,7 +102,7 @@ export function buildPrompt(judge: JudgeMeta, payload: JudgePayload): { system: 
     return {
       system: judge.persona,
       user: [
-        `Valorant player comparison (${payload.windowLabel || "this act"}):`,
+        intro,
         ...lines,
         sampleNote(payload),
         "",
@@ -125,7 +129,7 @@ export function buildPrompt(judge: JudgeMeta, payload: JudgePayload): { system: 
   });
 
   const user = [
-    `Valorant player comparison (${payload.windowLabel || "this act"}):`,
+    intro,
     ...lines,
     sampleNote(payload),
     "",
@@ -198,7 +202,7 @@ function num(v: unknown, fallback = 0): number {
 export function validateJudgePayload(raw: unknown): JudgePayload | null {
   if (!raw || typeof raw !== "object") return null;
   const body = raw as Record<string, any>;
-  if (!Array.isArray(body.players) || body.players.length < 2 || body.players.length > 5) return null;
+  if (!Array.isArray(body.players) || body.players.length < 1 || body.players.length > 5) return null;
   const players: JudgePlayerInput[] = [];
   for (const p of body.players) {
     if (!p || typeof p.label !== "string") return null;

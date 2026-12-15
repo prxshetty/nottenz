@@ -40,9 +40,68 @@ export interface RankInfo {
   peakIconUrl?: string | null;
 }
 
+export interface ModeSplit {
+  games: number;
+  wins: number;
+  winPct: number;
+  acs: number;
+  kd: number;
+  kda: number;
+  adr: number;
+  hsPct: number;
+}
+
+export interface AgentSeasonSplit {
+  seasonId: string;
+  short: string;
+  lastPlayed: string;
+  total: ModeSplit;
+  competitive: ModeSplit;
+  unrated: ModeSplit;
+  otherModes: ModeSplit;
+  other: ModeSplit;
+}
+
+export interface AgentSummary {
+  name: string;
+  uuid: string | null;
+  imageUrl: string | null;
+  games: number;
+  wins: number;
+  winPct: number;
+  acs: number;
+  kd: number;
+  kda: number;
+  adr: number;
+  hsPct: number;
+  competitive: ModeSplit;
+  unrated: ModeSplit;
+  otherModes: ModeSplit;
+  /** Unranked + every other mode combined. */
+  other: ModeSplit;
+  seasons: AgentSeasonSplit[];
+}
+
 export interface RecentGame {
   id: string;
   date: string;
+  startedAt: string;
+  mode: string;
+  /** Total combat score. */
+  score: number;
+  /** Riot performance evaluation score for this match (Henrik v4), when fetched. */
+  perfScore: number | null;
+  perfGrade: string | null;
+  /** Average credits spent per round (v4 economy), when fetched. */
+  econAvg: number | null;
+  /** Total ability casts (v4), when fetched. */
+  abilityCasts: number | null;
+  /** Rounds where this player drew first blood (v4), when fetched. */
+  firstBloods: number;
+  hasPerfDetail: boolean;
+  /** Rank tier id at match time + crest URL, when known. */
+  tier: number | null;
+  tierIconUrl: string | null;
   map: string;
   agentName: string;
   agentUuid: string | null;
@@ -131,6 +190,8 @@ export interface PlayerWindowStats {
   bestGame: BestGame | null;
   /** Most recent stored competitive games (newest first, max 10), independent of window. */
   recentGames: RecentGame[];
+  /** Per-agent performance across ALL stored modes (ranked + unranked/other). */
+  agentSummaries: AgentSummary[];
 }
 
 export interface ScoreComponent {

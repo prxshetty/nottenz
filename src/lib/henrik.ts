@@ -1,4 +1,5 @@
 import type { RankInfo, RiotId } from "./types";
+import { indexPerformance, type PerfInfo } from "./recent";
 
 const BASE = "https://api.henrikdev.xyz";
 
@@ -23,6 +24,7 @@ async function henrikFetch(path: string, revalidate: number): Promise<unknown> {
     res = await fetch(BASE + path, {
       headers: { Authorization: key },
       next: { revalidate },
+      signal: AbortSignal.timeout(30000),
     });
   } catch {
     throw new HenrikError("Could not reach the stats API. Try again in a moment.", 502);
@@ -156,6 +158,7 @@ export interface StoredMatch {
     started_at: string;
     season: { id: string; short: string };
     map: { name: string };
+    mode?: string;
   };
   stats: {
     character: { id?: string; name: string };
@@ -166,13 +169,15 @@ export interface StoredMatch {
     shots: { head: number; body: number; leg: number };
     damage: { made: number; received: number };
     team: string;
+    tier?: number;
   };
   teams: { red: number; blue: number };
 }
 
-export async function getStoredMatches(region: string, id: RiotId): Promise<StoredMatch[]> {
+export async function getStoredMatches(region: string, id: RiotId, mode?: string): Promise<StoredMatch[]> {
+  const qs = mode ? `?mode=${encodeURIComponent(mode)}` : "";
   const data = await henrikFetch(
-    `/valorant/v1/stored-matches/${encodeURIComponent(region)}/${encodeURIComponent(id.name)}/${encodeURIComponent(id.tag)}?mode=competitive`,
+    `/valorant/v1/stored-matches/${encodeURIComponent(region)}/${encodeURIComponent(id.name)}/${encodeURIComponent(id.tag)}${qs}`,
     600,
   );
   const arr = (data as { data?: unknown })?.data;
@@ -180,6 +185,37 @@ export async function getStoredMatches(region: string, id: RiotId): Promise<Stor
     throw new HenrikError("Unexpected match history response from stats API.", 502);
   }
   return arr.filter(isStoredMatch).sort((a, b) => b.meta.started_at.localeCompare(a.meta.started_at));
+}
+
+/**
+ * Per-match performance evaluation (Riot, via Henrik v4) for the player's
+ * latest competitive matches. Best-effort: any failure yields an empty map
+ * and the UI falls back to combat score. Costs ~10 rate units per call, so
+ * callers gate it (small player counts) and Next caches it for 10 minutes.
+ */
+const perfCache = new Map<string, { map: Map<string, PerfInfo>; expires: number }>();
+
+export async function getPerformanceMap(
+  region: string,
+  id: RiotId,
+  puuid: string,
+): Promise<Map<string, PerfInfo>> {
+  // v4 payloads are ~5MB — over Next's 2MB fetch-cache limit — so cache the
+  // distilled perf map in memory (10 min) instead of refetching every view.
+  const key = `${region}/${id.label.toLowerCase()}`;
+  const hit = perfCache.get(key);
+  if (hit && hit.expires > Date.now()) return hit.map;
+  try {
+    const data = await henrikFetch(
+      `/valorant/v4/matches/${encodeURIComponent(region)}/pc/${encodeURIComponent(id.name)}/${encodeURIComponent(id.tag)}?mode=competitive&size=10`,
+      600,
+    );
+    const map = indexPerformance(data, puuid);
+    perfCache.set(key, { map, expires: Date.now() + 600_000 });
+    return map;
+  } catch {
+    return new Map();
+  }
 }
 
 function isStoredMatch(m: unknown): m is StoredMatch {

@@ -1,10 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { PLAYER_COLORS } from "@/lib/colors";
 import type { ScoredPlayer } from "@/lib/types";
-
-/** One solid color per ranked slot — red, yellow, white, then muted tones. */
-export const PLAYER_COLORS = ["#ff4655", "#ffd60a", "#f4f4f5", "#a3a3a3", "#fb923c"];
 
 const METRICS: { label: string; get: (p: ScoredPlayer) => number; max: number; format: (n: number) => string }[] = [
   { label: "ACS", get: (p) => p.stats.acs, max: 320, format: (n) => n.toFixed(0) },

@@ -1,19 +1,30 @@
 import CompareForm from "@/components/CompareForm";
-import Footer from "@/components/Footer";
 
 export default function HomePage() {
   return (
-    <main className="min-h-screen flex flex-col">
-      <section className="flex-1 flex flex-col items-center justify-center px-6 py-16 text-center">
-        <p className="text-valorant font-bold tracking-[0.35em] text-sm mb-4">THE EGO CHECK</p>
-        <h1 className="font-display leading-[0.9] text-6xl sm:text-8xl mb-10">
-          THINK YOU&apos;RE HIM?
-          <br />
-          <span className="text-valorant">PROVE IT.</span>
-        </h1>
-        <CompareForm />
+    <main className="relative min-h-screen flex flex-col overflow-hidden">
+      <section className="relative flex-1 flex flex-col items-center justify-center px-6 py-16 text-center overflow-hidden">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/watermark.webp"
+          alt=""
+          aria-hidden
+          className="pointer-events-none select-none absolute inset-y-0 right-0 h-full w-auto object-contain object-right opacity-[0.13] sm:opacity-[0.18]"
+          style={{
+            WebkitMaskImage: "linear-gradient(to right, transparent 0%, black 45%)",
+            maskImage: "linear-gradient(to right, transparent 0%, black 45%)",
+          }}
+        />
+        <div className="relative z-10 flex flex-col items-center">
+          <p className="text-valorant font-bold tracking-[0.35em] text-sm mb-4">THE EGO CHECK</p>
+          <h1 className="font-display leading-[0.9] text-6xl sm:text-8xl mb-10">
+            THINK YOU&apos;RE HIM?
+            <br />
+            <span className="text-valorant">PROVE IT.</span>
+          </h1>
+          <CompareForm />
+        </div>
       </section>
-      <Footer />
     </main>
   );
 }
