@@ -181,6 +181,30 @@ export default function RecentGamesTab({ players }: { players: RecentPlayerInput
   const hasAny = players.some((p) => p.games.length > 0);
   const slots = Array.from({ length: 10 }, (_, i) => i);
 
+  // Day groups like tracker.gg: one header per calendar date (taken from the
+  // first present game in each slot), rows underneath keep only time-ago.
+  const slotDateOf = (slot: number) =>
+    players.map((p) => p.games[slot]?.date).find((d) => d) ?? "";
+  const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+  const dayLabel = (iso: string) => {
+    const [, m, d] = iso.split("-");
+    return `${MONTHS[Number(m) - 1] ?? ""} ${Number(d) ?? ""}`.trim();
+  };
+  const dayAgg = new Map<string, { w: number; l: number; games: number }>();
+  for (const slot of slots) {
+    const d = slotDateOf(slot);
+    if (!d) continue;
+    const agg = dayAgg.get(d) ?? { w: 0, l: 0, games: 0 };
+    for (const p of players) {
+      const g = p.games[slot];
+      if (!g) continue;
+      agg.games++;
+      if (g.won) agg.w++;
+      else agg.l++;
+    }
+    dayAgg.set(d, agg);
+  }
+
   if (!hasAny) {
     return (
       <p className="border border-line bg-panel p-6 text-zinc-400 text-sm">
@@ -249,8 +273,24 @@ export default function RecentGamesTab({ players }: { players: RecentPlayerInput
           const sameGame = ids.length >= 2 && new Set(ids).size < ids.length;
           const date = present[0]?.date ?? "";
           const isOpen = expanded === slot;
+          const isGroupStart = slot === 0 || date !== slotDateOf(slot - 1);
+          const agg = date ? dayAgg.get(date) : undefined;
           return (
-            <div key={slot} className="border border-line bg-panel/50">
+            <div key={slot}>
+              {isGroupStart && date && (
+                <div className="flex items-baseline gap-3 px-1 pb-2 pt-3 first:pt-0">
+                  <span className="font-display text-lg leading-none">{dayLabel(date)}</span>
+                  {agg && (
+                    <span className="text-[11px] font-bold tracking-widest text-zinc-500">
+                      {agg.games} {agg.games === 1 ? "GAME" : "GAMES"} ·{" "}
+                      <span className="text-[#35f2a6]">{agg.w}W</span>
+                      <span className="text-zinc-600"> {"//"} </span>
+                      <span className="text-red-400">{agg.l}L</span>
+                    </span>
+                  )}
+                </div>
+              )}
+            <div className="border border-line bg-panel/50">
               <button
                 type="button"
                 onClick={() => setExpanded(isOpen ? null : slot)}
@@ -260,7 +300,6 @@ export default function RecentGamesTab({ players }: { players: RecentPlayerInput
                 <span className="flex items-center justify-between gap-3">
                   <span className="text-[11px] font-bold tracking-[0.25em] text-zinc-500">
                     GAME {slot + 1}
-                    {date ? ` · ${date}` : ""}
                     {sameGame && <span className="ml-2 text-valorant">SAME GAME</span>}
                   </span>
                   <span className={`text-zinc-500 text-xs transition-transform ${isOpen ? "rotate-180" : ""}`}>▾</span>
@@ -380,6 +419,7 @@ export default function RecentGamesTab({ players }: { players: RecentPlayerInput
                   })}
                 </div>
               )}
+            </div>
             </div>
           );
         })}
