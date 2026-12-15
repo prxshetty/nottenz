@@ -5,8 +5,9 @@ import { aggregateMatches, selectWindow } from "./aggregate.ts";
 import { scorePlayer } from "./score.ts";
 import { normalizeRankV1, normalizeRankV3 } from "./henrik.ts";
 import { normalizeAgents, resolveAgentImage } from "./agents.ts";
-import { halfAverages, indexPerformance, summarizeRecentGames } from "./recent.ts";
+import { halfAverages, indexPerformance, indexScoreboards, summarizeRecentGames } from "./recent.ts";
 import { normalizeRankIcons } from "./ranks.ts";
+import { normalizeMaps } from "./maps.ts";
 import { confidenceFor } from "./score.ts";
 import { compareAgent, summarizeByAgent } from "./agentCompare.ts";
 import { mergeHistory } from "./history.ts";
@@ -135,6 +136,11 @@ describe("aggregateMatches", () => {
     assert.equal(stats.agents[0].name, "Omen");
     assert.equal(stats.agents[0].uuid, "omen-uuid");
     assert.equal(stats.agents[0].games, 10);
+    assert.equal(stats.agents[0].kills, 140);
+    assert.equal(stats.agents[0].deaths, 155);
+    assert.equal(stats.agents[0].assists, 50);
+    assert.equal(stats.agents[0].combatScore, 40000);
+    assert.equal(stats.agents[0].avgPerf, null);
     assert.equal(stats.maps[0].name, "Bind");
     assert.equal(stats.maps[0].games, 10);
     assert.equal(stats.recentForm.length, 10);
@@ -320,6 +326,51 @@ describe("agent compare", () => {
   });
 });
 
+describe("indexScoreboards", () => {
+  it("groups players by team, winner first, sorted by combat score", () => {
+    const boards = indexScoreboards({
+      data: [
+        {
+          metadata: { match_id: "m9" },
+          teams: [
+            { team_id: "red", won: false, rounds: { won: 7, lost: 13 } },
+            { team_id: "blue", won: true, rounds: { won: 13, lost: 7 } },
+          ],
+          players: [
+            { name: "Loser", tag: "1111", team_id: "red", agent: { id: "a1", name: "Jett" }, tier: { id: 20, name: "Diamond 3" }, stats: { score: 3000, kills: 10, deaths: 20, assists: 2 } },
+            { name: "Winner", tag: "2222", team_id: "blue", agent: { id: "a2", name: "Omen" }, tier: { id: 24, name: "Radiant" }, performance: { score: 321.4 }, stats: { score: 9000, kills: 25, deaths: 10, assists: 8 } },
+            { name: "Mate", tag: "3333", team_id: "blue", agent: { id: "a3", name: "Sage" }, tier: { id: 21, name: "Immortal 1" }, stats: { score: 5000, kills: 12, deaths: 12, assists: 12 } },
+          ],
+        },
+      ],
+    });
+    const board = boards.get("m9");
+    assert.equal(board?.matchId, "m9");
+    assert.equal(board?.teams[0].won, true);
+    assert.equal(board?.teams[0].players[0].name, "Winner");
+    assert.equal(board?.teams[0].players[0].acs, 450); // 9000 / 20 rounds
+    assert.equal(board?.teams[0].players[0].tag, "2222");
+    assert.equal(board?.teams[0].players[0].perfScore, 321.4);
+    assert.equal(board?.teams[1].players[0].name, "Loser");
+    assert.equal(indexScoreboards(null).size, 0);
+  });
+});
+
+describe("map images", () => {
+  it("normalizes splash/icon by lowercase name", () => {
+    const m = normalizeMaps({
+      data: [
+        { displayName: "Bind", splash: "https://x/bind-splash.jpg", displayIcon: "https://x/bind-icon.png" },
+        { displayName: "The Range", splash: null, displayIcon: "https://x/range.png" },
+        { bogus: true },
+      ],
+    });
+    assert.equal(m.get("bind")?.splash, "https://x/bind-splash.jpg");
+    assert.equal(m.get("the range")?.icon, "https://x/range.png");
+    assert.equal(normalizeMaps(null).size, 0);
+  });
+});
+
 describe("judges", () => {
   const players = [
     { label: "Ace#1111", score: 72, acs: 240, kd: 1.12, kda: 1.5, adr: 152, winPct: 56, hsPct: 31, matches: 100, wins: 56, losses: 44 },
@@ -339,6 +390,10 @@ describe("judges", () => {
     assert.equal(json.winner, "Ace#1111");
     assert.equal(json.title, "Not even close");
     assert.equal(json.body, "Bob got farmed.");
+    const truncated = parseJudgeOutput('{"winner":"Bob#2222","title":"He got diffed","body":"Bob wins 45 to 41 and it is not close', labels);
+    assert.equal(truncated.winner, "Bob#2222");
+    assert.equal(truncated.title, "He got diffed");
+    assert.match(truncated.body, /Bob wins 45 to 41/);
     const legacy = parseJudgeOutput("Winner: Bob#2222\nBob wins this one.", labels);
     assert.equal(legacy.winner, "Bob#2222");
     assert.equal(legacy.title, null);

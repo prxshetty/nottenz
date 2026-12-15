@@ -10,8 +10,35 @@ export interface RiotId {
 export interface SeasonalLine {
   seasonShort: string;
   endTierName: string;
+  endTierId?: number;
+  iconUrl?: string | null;
+  color?: string | null;
   wins: number;
   games: number;
+}
+
+export interface ScoreboardPlayer {
+  name: string;
+  tag: string;
+  agentName: string;
+  agentUuid: string | null;
+  agentImageUrl: string | null;
+  tier: number | null;
+  tierIconUrl: string | null;
+  kills: number;
+  deaths: number;
+  assists: number;
+  combatScore: number;
+  /** Riot per-match performance evaluation score (~0-500), when present in v4. */
+  perfScore: number | null;
+  acs: number;
+  damageDealt: number;
+}
+
+export interface MatchScoreboard {
+  matchId: string;
+  durationMs: number | null;
+  teams: { won: boolean; avgTierId: number | null; avgTierName: string | null; players: ScoreboardPlayer[] }[];
 }
 
 export interface RankInfo {
@@ -107,6 +134,10 @@ export interface RecentGame {
   agentUuid: string | null;
   agentImageUrl: string | null;
   won: boolean;
+  seasonId: string;
+  seasonShort: string;
+  /** Full 10-player scoreboard (v4), when fetched for this match. */
+  scoreboard: MatchScoreboard | null;
   /** Round score from this player's perspective, e.g. "13-7". */
   roundScore: string;
   rounds: number;
@@ -133,10 +164,17 @@ export interface AgentLine {
   winPct: number;
   acs: number;
   kd: number;
+  kills: number;
+  deaths: number;
+  assists: number;
+  combatScore: number;
+  /** Average Riot performance score over fetched recent games on this agent. */
+  avgPerf: number | null;
 }
 
 export interface MapLine {
   name: string;
+  imageUrl: string | null;
   games: number;
   wins: number;
   winPct: number;

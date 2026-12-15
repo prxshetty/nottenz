@@ -1,5 +1,6 @@
 import type { RankInfo, RiotId } from "./types";
-import { indexPerformance, type PerfInfo } from "./recent";
+import type { MatchScoreboard } from "./types";
+import { indexPerformance, indexScoreboards, type PerfInfo } from "./recent";
 
 const BASE = "https://api.henrikdev.xyz";
 
@@ -93,6 +94,7 @@ export function normalizeRankV3(raw: unknown): RankInfo | null {
         .map((s: any) => ({
           seasonShort: str(s?.season?.short) ?? "?",
           endTierName: str(s?.end_tier?.name) ?? "Unknown",
+          endTierId: num(s?.end_tier?.id),
           wins: num(s?.wins) ?? 0,
           games: num(s?.games) ?? 0,
         }))
@@ -193,28 +195,37 @@ export async function getStoredMatches(region: string, id: RiotId, mode?: string
  * and the UI falls back to combat score. Costs ~10 rate units per call, so
  * callers gate it (small player counts) and Next caches it for 10 minutes.
  */
-const perfCache = new Map<string, { map: Map<string, PerfInfo>; expires: number }>();
+export interface V4Enrichment {
+  perf: Map<string, PerfInfo>;
+  boards: Map<string, MatchScoreboard>;
+}
 
-export async function getPerformanceMap(
+const EMPTY_ENRICHMENT: V4Enrichment = { perf: new Map(), boards: new Map() };
+const perfCache = new Map<string, { data: V4Enrichment; expires: number }>();
+
+export async function getV4Enrichment(
   region: string,
   id: RiotId,
   puuid: string,
-): Promise<Map<string, PerfInfo>> {
+): Promise<V4Enrichment> {
   // v4 payloads are ~5MB — over Next's 2MB fetch-cache limit — so cache the
-  // distilled perf map in memory (10 min) instead of refetching every view.
+  // distilled perf/scoreboard maps in memory (10 min) instead of refetching.
   const key = `${region}/${id.label.toLowerCase()}`;
   const hit = perfCache.get(key);
-  if (hit && hit.expires > Date.now()) return hit.map;
+  if (hit && hit.expires > Date.now()) return hit.data;
   try {
     const data = await henrikFetch(
       `/valorant/v4/matches/${encodeURIComponent(region)}/pc/${encodeURIComponent(id.name)}/${encodeURIComponent(id.tag)}?mode=competitive&size=10`,
       600,
     );
-    const map = indexPerformance(data, puuid);
-    perfCache.set(key, { map, expires: Date.now() + 600_000 });
-    return map;
+    const enriched: V4Enrichment = {
+      perf: indexPerformance(data, puuid),
+      boards: indexScoreboards(data),
+    };
+    perfCache.set(key, { data: enriched, expires: Date.now() + 600_000 });
+    return enriched;
   } catch {
-    return new Map();
+    return EMPTY_ENRICHMENT;
   }
 }
 

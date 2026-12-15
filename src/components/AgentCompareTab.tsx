@@ -17,7 +17,6 @@ const MODE_OPTIONS: { key: ModeFilter; label: string }[] = [
   { key: "all", label: "ALL MODES" },
   { key: "competitive", label: "RANKED" },
   { key: "unrated", label: "UNRANKED" },
-  { key: "otherModes", label: "OTHER" },
 ];
 
 const EMPTY_SPLIT: ModeSplit = { games: 0, wins: 0, winPct: 0, acs: 0, kd: 0, kda: 0, adr: 0, hsPct: 0 };
@@ -92,6 +91,14 @@ export default function AgentCompareTab({ players }: { players: AgentComparePlay
   const [dropdownOpen, setDropdownOpen] = useState(false);
 
   const selected = agents.find((a) => a.name === selectedName) ?? agents[0] ?? null;
+
+  const gamesLabel = (agentName: string) =>
+    players
+      .map((p) => {
+        const s = p.summaries.find((x) => x.name.toLowerCase() === agentName.toLowerCase());
+        return `${p.name} ${s?.games ?? 0}g`;
+      })
+      .join(" · ");
 
   const perPlayer = useMemo(
     () =>
@@ -177,7 +184,7 @@ export default function AgentCompareTab({ players }: { players: AgentComparePlay
               )}
               <span className="flex-1 text-left leading-tight min-w-0">
                 <span className="block text-sm font-bold truncate">{selected.name}</span>
-                <span className="block text-[11px] text-zinc-500 tabular-nums">{selected.games}g combined</span>
+                <span className="block text-[11px] text-zinc-500 tabular-nums truncate">{gamesLabel(selected.name)}</span>
               </span>
               <span className={`text-zinc-500 text-xs transition-transform ${dropdownOpen ? "rotate-180" : ""}`}>▾</span>
             </button>
@@ -204,7 +211,7 @@ export default function AgentCompareTab({ players }: { players: AgentComparePlay
                         </span>
                       )}
                       <span className="flex-1 text-sm font-bold truncate">{a.name}</span>
-                      <span className="text-[11px] text-zinc-500 tabular-nums">{a.games}g</span>
+                      <span className="text-[11px] text-zinc-500 tabular-nums shrink-0">{gamesLabel(a.name)}</span>
                       {active && <span className="text-valorant text-xs">●</span>}
                     </button>
                   );
@@ -251,6 +258,58 @@ export default function AgentCompareTab({ players }: { players: AgentComparePlay
         </div>
       </div>
 
+      {/* Per-player cards */}
+      <div className={`grid gap-4 mt-5 sm:grid-cols-2 ${players.length > 2 ? "lg:grid-cols-3" : ""}`}>
+        {players.map((p, i) => {
+          const s = perPlayer[i];
+          const isWinner = verdict.winner === i;
+          return (
+            <div key={i} className={`border bg-panel p-5 ${isWinner ? "border-valorant" : "border-line"}`}>
+              <div className="flex items-center gap-3">
+                {selected.imageUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={selected.imageUrl}
+                    alt={selected.name}
+                    className="h-14 w-14 rounded-full object-cover bg-ink border border-line shrink-0"
+                    loading="lazy"
+                  />
+                ) : (
+                  <span className="h-14 w-14 rounded-full bg-ink border border-line flex items-center justify-center text-xs font-bold text-zinc-400 shrink-0">
+                    {selected.name.slice(0, 2).toUpperCase()}
+                  </span>
+                )}
+                <div className="min-w-0 leading-tight">
+                  <p className="flex items-center gap-2 font-bold">
+                    <span className="h-2.5 w-2.5 shrink-0" style={{ backgroundColor: p.color }} />
+                    <span className="truncate">{p.label}</span>
+                  </p>
+                  <p className="text-[11px] text-zinc-500 mt-0.5">
+                    on {selected.name}
+                    {isWinner && <span className="ml-2 font-bold tracking-widest text-valorant">BETTER {selected.name.toUpperCase()}</span>}
+                  </p>
+                </div>
+              </div>
+              {s ? (
+                effectiveSeason === "all" && modeFilter === "all" ? (
+                  <>
+                    <SplitBlock title="RANKED" split={effectiveSplit(s, "competitive", effectiveSeason)} />
+                    <SplitBlock title="UNRANKED" split={effectiveSplit(s, "unrated", effectiveSeason)} />
+                    <SplitBlock title="OTHER MODES" split={effectiveSplit(s, "otherModes", effectiveSeason)} />
+                  </>
+                ) : (
+                  <SplitBlock
+                    title={modeFilter === "all" ? "ALL MODES" : MODE_OPTIONS.find((o) => o.key === modeFilter)?.label ?? "ALL MODES"}
+                    split={splits[i]}
+                  />
+                )
+              ) : (
+                <p className="text-sm text-zinc-500 mt-3">Never played {selected.name} in stored games.</p>
+              )}
+            </div>
+          );
+        })}
+      </div>
       {/* Verdict */}
       <div className="mt-5 border-l-4 border-valorant bg-panel p-5">
         {players.length === 1 ? (
@@ -289,59 +348,6 @@ export default function AgentCompareTab({ players }: { players: AgentComparePlay
             </p>
           </>
         )}
-      </div>
-
-      {/* Per-player cards */}
-      <div className={`grid gap-4 mt-5 sm:grid-cols-2 ${players.length > 2 ? "lg:grid-cols-3" : ""}`}>
-        {players.map((p, i) => {
-          const s = perPlayer[i];
-          const isWinner = verdict.winner === i;
-          return (
-            <div key={i} className={`border bg-panel p-5 ${isWinner ? "border-valorant" : "border-line"}`}>
-              <div className="flex items-center gap-3">
-                {selected.imageUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={selected.imageUrl}
-                    alt={selected.name}
-                    className="h-12 w-12 rounded-full object-cover bg-ink border border-line shrink-0"
-                    loading="lazy"
-                  />
-                ) : (
-                  <span className="h-12 w-12 rounded-full bg-ink border border-line flex items-center justify-center text-xs font-bold text-zinc-400 shrink-0">
-                    {selected.name.slice(0, 2).toUpperCase()}
-                  </span>
-                )}
-                <div className="min-w-0 leading-tight">
-                  <p className="flex items-center gap-2 font-bold">
-                    <span className="h-2.5 w-2.5 shrink-0" style={{ backgroundColor: p.color }} />
-                    <span className="truncate">{p.label}</span>
-                  </p>
-                  <p className="text-[11px] text-zinc-500 mt-0.5">
-                    on {selected.name}
-                    {isWinner && <span className="ml-2 font-bold tracking-widest text-valorant">BETTER {selected.name.toUpperCase()}</span>}
-                  </p>
-                </div>
-              </div>
-              {s ? (
-                effectiveSeason === "all" && modeFilter === "all" ? (
-                  <>
-                    <SplitBlock title="RANKED" split={effectiveSplit(s, "competitive", effectiveSeason)} />
-                    <SplitBlock title="UNRANKED" split={effectiveSplit(s, "unrated", effectiveSeason)} />
-                    <SplitBlock title="OTHER MODES" split={effectiveSplit(s, "otherModes", effectiveSeason)} />
-                  </>
-                ) : (
-                  <SplitBlock
-                    title={modeFilter === "all" ? "ALL MODES" : MODE_OPTIONS.find((o) => o.key === modeFilter)?.label ?? "ALL MODES"}
-                    split={splits[i]}
-                  />
-                )
-              ) : (
-                <p className="text-sm text-zinc-500 mt-3">Never played {selected.name} in stored games.</p>
-              )}
-            </div>
-          );
-        })}
       </div>
     </div>
   );

@@ -1,5 +1,5 @@
 import type { StoredMatch } from "./henrik";
-import type { RecentGame } from "./types";
+import type { MatchScoreboard, RecentGame } from "./types";
 
 export type RecentMetric = "acs" | "kd" | "adr";
 
@@ -57,6 +57,76 @@ export function indexPerformance(raw: unknown, puuid: string): Map<string, PerfI
 }
 
 /**
+ * Pure indexer over a Henrik v4 matches payload: match_id -> full 10-player
+ * scoreboard (both teams, sorted by combat score). Defensive parsing.
+ */
+export function indexScoreboards(raw: unknown): Map<string, MatchScoreboard> {
+  const map = new Map<string, MatchScoreboard>();
+  const data = (raw as { data?: unknown })?.data;
+  if (!Array.isArray(data)) return map;
+  for (const m of data) {
+    if (!m || typeof m !== "object") continue;
+    const matchId = (m as any).metadata?.match_id;
+    const players = (m as any).players;
+    const teams = (m as any).teams;
+    if (typeof matchId !== "string" || !Array.isArray(players) || !Array.isArray(teams)) continue;
+    const teamById = new Map<string, { won: boolean; rounds: number }>();
+    for (const t of teams) {
+      if (typeof t?.team_id === "string") {
+        teamById.set(t.team_id, {
+          won: t.won === true,
+          rounds: (t.rounds?.won ?? 0) + (t.rounds?.lost ?? 0),
+        });
+      }
+    }
+    const grouped = new Map<string, MatchScoreboard["teams"][number]["players"]>();
+    const wonByTeam = new Map<string, boolean>();
+    for (const p of players) {
+      const teamId = p?.team_id;
+      const st = p?.stats;
+      if (typeof teamId !== "string" || !p?.name || !st) continue;
+      const rounds = teamById.get(teamId)?.rounds ?? 0;
+      const entry = {
+        name: String(p.name),
+        tag: typeof p.tag === "string" ? p.tag : "",
+        agentName: typeof p.agent?.name === "string" ? p.agent.name : "?",
+        agentUuid: typeof p.agent?.id === "string" ? p.agent.id : null,
+        agentImageUrl: null,
+        tier: typeof p.tier?.id === "number" ? p.tier.id : null,
+        tierIconUrl: null,
+        kills: st.kills ?? 0,
+        deaths: st.deaths ?? 0,
+        assists: st.assists ?? 0,
+        combatScore: st.score ?? 0,
+        perfScore: typeof p.performance?.score === "number" ? p.performance.score : null,
+        acs: rounds ? (st.score ?? 0) / rounds : 0,
+        damageDealt: st.damage?.dealt ?? 0,
+      };
+      const list = grouped.get(teamId) ?? [];
+      list.push(entry);
+      grouped.set(teamId, list);
+      wonByTeam.set(teamId, teamById.get(teamId)?.won ?? false);
+    }
+    if (!grouped.size) continue;
+    const teamList = [...grouped.entries()].map(([teamId, ps]) => {
+      const tiers = ps.map((p) => p.tier).filter((t): t is number => t != null);
+      return {
+        won: wonByTeam.get(teamId) ?? false,
+        avgTierId: tiers.length ? Math.round(tiers.reduce((a, b) => a + b, 0) / tiers.length) : null,
+        avgTierName: null as string | null,
+        players: ps.sort((a, b) => b.combatScore - a.combatScore),
+      };
+    });
+    // Winning team first, like a match report.
+    teamList.sort((a, b) => Number(b.won) - Number(a.won));
+    const durationMs =
+      typeof (m as any).metadata?.game_length_in_ms === "number" ? (m as any).metadata.game_length_in_ms : null;
+    map.set(matchId, { matchId, durationMs, teams: teamList });
+  }
+  return map;
+}
+
+/**
  * Summarize the most recent stored matches (input assumed newest-first).
  * Independent of the comparison window — always the player's last N games.
  */
@@ -64,6 +134,7 @@ export function summarizeRecentGames(
   matches: StoredMatch[],
   limit = 10,
   perfMap?: Map<string, PerfInfo>,
+  boardMap?: Map<string, MatchScoreboard>,
 ): RecentGame[] {
   const out: RecentGame[] = [];
   for (const m of matches) {
@@ -96,6 +167,9 @@ export function summarizeRecentGames(
       agentUuid: s.character?.id ?? null,
       agentImageUrl: null,
       won,
+      seasonId: m.meta.season?.id ?? "",
+      seasonShort: m.meta.season?.short ?? "",
+      scoreboard: (m.meta.id && boardMap?.get(m.meta.id)) || null,
       roundScore: `${teamScore}-${oppScore}`,
       rounds: playerRounds,
       kills: s.kills,

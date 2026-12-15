@@ -120,8 +120,8 @@ export default function JudgesSection({ payload }: { payload: JudgePayload }) {
               <p className="text-[11px] text-zinc-500 mt-0.5">{judge.blurb}</p>
 
               {st.status === "waiting" && (
-                <div className="mt-2 flex items-center gap-3">
-                  <div className="sprite-loader-sm shrink-0" aria-hidden />
+                <div className="mt-2 flex flex-col items-center gap-1.5 py-3 text-center">
+                  <div className="sprite-loader-xs" aria-hidden />
                   <p className="text-sm text-zinc-500">Deliberating…</p>
                 </div>
               )}

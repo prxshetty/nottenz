@@ -45,34 +45,51 @@ body {
 }
 
 .sprite-loader {
-  width: 113px;
+  width: 91px;
   height: 180px;
   background-image: url("/viper-sprite.webp");
-  background-size: 904px 180px;
+  background-size: 728px 180px;
   background-repeat: no-repeat;
   image-rendering: pixelated;
   animation: viper-sprite 0.9s steps(8) infinite;
 }
 @keyframes viper-sprite {
   from { background-position-x: 0; }
-  to { background-position-x: -904px; }
+  to { background-position-x: -728px; }
 }
 
 .sprite-loader-sm {
-  width: 57px;
+  width: 46px;
   height: 90px;
   background-image: url("/viper-sprite.webp");
-  background-size: 452px 90px;
+  background-size: 364px 90px;
   background-repeat: no-repeat;
   image-rendering: pixelated;
   animation: viper-sprite-sm 0.9s steps(8) infinite;
 }
 @keyframes viper-sprite-sm {
   from { background-position-x: 0; }
-  to { background-position-x: -452px; }
+  to { background-position-x: -364px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .sprite-loader-sm {
     animation: none;
   }
+  .sprite-loader-xs {
+    animation: none;
+  }
+}
+
+.sprite-loader-xs {
+  width: 32px;
+  height: 64px;
+  background-image: url("/viper-sprite.webp");
+  background-size: 256px 64px;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+  animation: viper-sprite-xs 0.9s steps(8) infinite;
+}
+@keyframes viper-sprite-xs {
+  from { background-position-x: 0; }
+  to { background-position-x: -256px; }
 }

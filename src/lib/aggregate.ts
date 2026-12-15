@@ -36,6 +36,9 @@ export interface AggregateExtras {
   cardUrl?: string | null;
   cardSmallUrl?: string | null;
   perfMap?: Map<string, import("./recent").PerfInfo>;
+  boardMap?: Map<string, import("./types").MatchScoreboard>;
+  /** Recent-games pool override (all modes); defaults to the aggregate input. */
+  recentPool?: import("./henrik").StoredMatch[];
 }
 
 function wonMatch(m: StoredMatch): boolean {
@@ -60,7 +63,7 @@ export function aggregateMatches(
 
   let wins = 0, kills = 0, deaths = 0, assists = 0, score = 0, damageMade = 0, damageReceived = 0;
   let head = 0, body = 0, leg = 0, rounds = 0;
-  const agentMap = new Map<string, { uuid: string | null; games: number; wins: number; kills: number; deaths: number; score: number; rounds: number }>();
+  const agentMap = new Map<string, { uuid: string | null; games: number; wins: number; kills: number; deaths: number; assists: number; score: number; rounds: number }>();
   const mapMap = new Map<string, { games: number; wins: number }>();
   let bestByKills: BestGame | null = null;
   let bestByAcs: BestGame | null = null;
@@ -85,11 +88,12 @@ export function aggregateMatches(
 
     const agentName = s.character?.name;
     if (agentName) {
-      const a = agentMap.get(agentName) ?? { uuid: s.character.id ?? null, games: 0, wins: 0, kills: 0, deaths: 0, score: 0, rounds: 0 };
+      const a = agentMap.get(agentName) ?? { uuid: s.character.id ?? null, games: 0, wins: 0, kills: 0, deaths: 0, assists: 0, score: 0, rounds: 0 };
       a.games++;
       if (won) a.wins++;
       a.kills += s.kills;
       a.deaths += s.deaths;
+      a.assists += s.assists;
       a.score += s.score;
       a.rounds += matchRounds;
       agentMap.set(agentName, a);
@@ -134,6 +138,11 @@ export function aggregateMatches(
       winPct: a.games ? (a.wins / a.games) * 100 : 0,
       acs: a.rounds ? a.score / a.rounds : 0,
       kd: a.deaths ? a.kills / a.deaths : a.kills,
+      kills: a.kills,
+      deaths: a.deaths,
+      assists: a.assists,
+      combatScore: a.score,
+      avgPerf: null,
     }))
     .sort((x, y) => y.games - x.games)
     .slice(0, 5);
@@ -141,11 +150,19 @@ export function aggregateMatches(
   const maps: MapLine[] = [...mapMap.entries()]
     .map(([name, mp]) => ({
       name,
+      imageUrl: null,
       games: mp.games,
       wins: mp.wins,
       winPct: mp.games ? (mp.wins / mp.games) * 100 : 0,
     }))
-    .sort((x, y) => y.games - x.games);
+    // Best maps first: win% desc (maps with 3+ games ahead of tiny samples), then volume.
+    .sort((x, y) => {
+      const xBig = x.games >= 3 ? 1 : 0;
+      const yBig = y.games >= 3 ? 1 : 0;
+      if (xBig !== yBig) return yBig - xBig;
+      if (y.winPct !== x.winPct) return y.winPct - x.winPct;
+      return y.games - x.games;
+    });
 
   const shots = head + body + leg;
   const bestGame = bestByKills && bestByAcs
@@ -186,7 +203,7 @@ export function aggregateMatches(
     agents,
     maps,
     bestGame,
-    recentGames: summarizeRecentGames(matches, 10, extras.perfMap),
+    recentGames: summarizeRecentGames(extras.recentPool ?? matches, 30, extras.perfMap, extras.boardMap),
     agentSummaries: [],
   };
 }

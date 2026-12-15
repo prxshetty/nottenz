@@ -171,9 +171,23 @@ export function parseJudgeOutput(text: string, labels: string[]): ParsedJudgeOut
         };
       }
     } catch {
-      // not valid JSON — fall through to legacy parsing
+      // not valid JSON — try salvage below (truncated outputs are common)
     }
   }
+  // Salvage fields from malformed/truncated JSON via regex.
+    const wM = text.match(/"winner"\s*:\s*"([^"]+)"/i);
+    const tM = text.match(/"title"\s*:\s*"([^"]+)"/i);
+    const bM = text.match(/"body"\s*:\s*"([\s\S]*?)(?:"\s*[,}]|$)/);
+    if (bM && bM[1].trim()) {
+      const winnerRaw = wM?.[1]?.trim() ?? "";
+      const winner =
+        labels.find((l) => l.toLowerCase() === winnerRaw.toLowerCase()) ??
+        labels.find(
+          (l) => winnerRaw && l.split("#")[0].trim().toLowerCase() === winnerRaw.split("#")[0].trim().toLowerCase(),
+        ) ??
+        null;
+      return { winner, title: tM?.[1]?.trim() || null, body: bM[1].trim() };
+    }
   const winner = parseWinner(trimmed, labels);
   const body = trimmed
     .split("\n")

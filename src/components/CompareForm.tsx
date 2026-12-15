@@ -4,18 +4,9 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { loadHistory, removeFromHistory, savePlayersToHistory, type HistoryEntry } from "@/lib/history";
 import { MAX_PLAYERS, parsePlayerInput } from "@/lib/parse";
-import type { WindowKey } from "@/lib/types";
-
-const WINDOWS: { key: WindowKey; label: string }[] = [
-  { key: "act", label: "This Act" },
-  { key: "20", label: "Last 20" },
-  { key: "50", label: "Last 50" },
-];
-
 export default function CompareForm() {
   const router = useRouter();
-  const [players, setPlayers] = useState<string[]>(["", ""]);
-  const [windowKey, setWindowKey] = useState<WindowKey>("act");
+  const [players, setPlayers] = useState<string[]>([""]);
   const [error, setError] = useState<string | null>(null);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [openIndex, setOpenIndex] = useState<number | null>(null);
@@ -58,7 +49,7 @@ export default function CompareForm() {
     if (labels.length) setHistory(savePlayersToHistory(labels));
     const qs = new URLSearchParams();
     for (const p of filled) qs.append("p", p);
-    qs.set("window", windowKey);
+    // Window defaults to "This Act" server-side; changeable post-submit in the result header.
     router.push(`/result?${qs.toString()}`);
   }
 
@@ -152,45 +143,28 @@ export default function CompareForm() {
         );
       })}
 
-      <div className="flex flex-col sm:flex-row gap-3">
-        <div className="shrink-0">
-          <span className="font-display block text-[11px] tracking-[0.18em] text-zinc-500 mb-1.5">MORE PLAYERS</span>
-          <button
-            type="button"
-            onClick={addPlayer}
-            disabled={players.length >= MAX_PLAYERS}
-            className="h-[41px] w-full sm:w-auto flex items-center justify-center shrink-0 text-xs font-bold tracking-[0.2em] border border-line hover:border-valorant active:bg-panel disabled:opacity-40 disabled:hover:border-line bg-panel px-4 transition-colors"
-          >
-            + ADD ANOTHER PLAYER
-          </button>
-        </div>
-        <div className="flex-1 min-w-0">
-          <span className="font-display block text-[11px] tracking-[0.18em] text-zinc-500 mb-1.5">COMPARE</span>
-          <div className="flex h-[41px] border border-line">
-            {WINDOWS.map((w) => (
-              <button
-                key={w.key}
-                type="button"
-                onClick={() => setWindowKey(w.key)}
-                className={`flex-1 h-full px-2 text-xs sm:text-sm font-semibold transition-colors ${
-                  windowKey === w.key ? "bg-valorant text-white" : "bg-panel text-zinc-400 hover:text-white"
-                }`}
-              >
-                {w.label}
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
-
       {error && <p className="text-sm text-valorant font-semibold">{error}</p>}
 
-      <button
-        type="submit"
-        className="w-full bg-valorant hover:bg-red-500 active:scale-[0.99] transition text-white font-display text-xl tracking-wide py-4"
-      >
-        EXPOSE THE FRAUDS
-      </button>
+      <div className="flex gap-2.5">
+        <button
+          type="button"
+          onClick={addPlayer}
+          disabled={players.length >= MAX_PLAYERS}
+          aria-label="Add another player"
+          title="Add another player"
+          className="w-14 shrink-0 flex items-center justify-center border border-line bg-panel text-zinc-300 hover:border-valorant hover:text-white active:scale-[0.97] disabled:opacity-40 disabled:hover:border-line transition"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" className="h-6 w-6">
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+        </button>
+        <button
+          type="submit"
+          className="flex-1 bg-valorant hover:bg-red-500 active:scale-[0.99] transition text-white font-display text-xl tracking-wide py-4"
+        >
+          EXPOSE THE FRAUDS
+        </button>
+      </div>
       <p className="font-display text-center text-xs tracking-[0.3em] text-zinc-600">
         NO LOGIN. NO EXCUSES. JUST STATS.
       </p>

@@ -7,6 +7,7 @@ import JudgesSection from "@/components/JudgesSection";
 import RecentGamesTab from "@/components/RecentGamesTab";
 import ResultTabs from "@/components/ResultTabs";
 import ShareButton from "@/components/ShareButton";
+import WindowSelect from "@/components/WindowSelect";
 import { comparePlayers, HenrikError, InsufficientMatchesError } from "@/lib/compare";
 import { PLAYER_COLORS } from "@/lib/colors";
 import { MAX_PLAYERS, parsePlayers, parseWindow } from "@/lib/parse";
@@ -105,42 +106,42 @@ function PlayerCard({
                   {s.riotId.name.slice(0, 2).toUpperCase()}
                 </span>
               )}
+              <span
+                className="absolute -bottom-1 -right-1 rounded-full border border-line bg-ink px-1.5 py-px text-[9px] font-bold text-zinc-300"
+                title={`Level ${s.accountLevel}`}
+              >
+                {s.accountLevel}
+              </span>
             </div>
-            <p className="font-display text-xl sm:text-2xl leading-tight break-words text-left">{s.riotId.label}</p>
+            <div className="min-w-0 leading-tight">
+              <p className="font-display text-xl sm:text-2xl leading-tight break-words text-left">{s.riotId.label}</p>
+              <p className="mt-0.5 text-[10px] tracking-widest text-zinc-500 truncate">
+                {r?.iconUrl && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={r.iconUrl} alt={r.tierName} className="mr-1 inline-block h-4 w-4 align-[-3px]" loading="lazy" />
+                )}
+                {r ? `${r.tierName.toUpperCase()} · ${r.rr} RR · ` : "UNRANKED / UNKNOWN · "}
+                {s.region.toUpperCase()}
+                {r?.lastChange !== undefined && (
+                  <span className={r.lastChange >= 0 ? "text-zinc-200" : "text-valorant"}> ({signed(r.lastChange, 0)} last)</span>
+                )}
+                {r?.leaderboardRank ? ` · #${r.leaderboardRank} LEADERBOARD` : ""}
+              </p>
+            </div>
           </div>
           <div className="flex items-start gap-3 sm:gap-4 shrink-0 pt-0.5">
-            {r?.iconUrl && (
-              <div className="text-center" title={`${r.tierName} · ${r.rr} RR`}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={r.iconUrl} alt={r.tierName} className="mx-auto h-11 w-11 sm:h-14 sm:w-14" loading="lazy" />
-                <p className="mt-0.5 text-[9px] font-bold tracking-widest text-zinc-500">CURRENT</p>
-              </div>
-            )}
             {r?.peakIconUrl && r.peakTierName && (
               <div
                 className="text-center opacity-75"
                 title={`Peak ${r.peakTierName}${r.peakSeasonShort ? ` (${r.peakSeasonShort})` : ""}${r.peakRr !== undefined ? ` · ${r.peakRr} RR` : ""}`}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={r.peakIconUrl} alt={r.peakTierName} className="mx-auto h-10 w-10 sm:h-12 sm:w-12" loading="lazy" />
+                <img src={r.peakIconUrl} alt={r.peakTierName} className="mx-auto h-10 w-10 sm:h-11 sm:w-11" loading="lazy" />
                 <p className="mt-0.5 text-[9px] font-bold tracking-widest text-zinc-500">PEAK</p>
               </div>
             )}
-            {!r?.iconUrl && r && (
-              <span className="hidden sm:block text-[11px] font-bold text-zinc-400 pt-2">
-                {r.tierName.toUpperCase()} · {r.rr} RR
-              </span>
-            )}
           </div>
         </div>
-        <p className="mt-1.5 text-[11px] tracking-widest text-zinc-500 text-left">
-          {!r && "UNRANKED / UNKNOWN · "}
-          LVL {s.accountLevel} · {s.region.toUpperCase()}
-          {r?.lastChange !== undefined && (
-            <span className={r.lastChange >= 0 ? "text-zinc-200" : "text-valorant"}> ({signed(r.lastChange, 0)} last)</span>
-          )}
-          {r?.leaderboardRank ? ` · #${r.leaderboardRank} LEADERBOARD` : ""}
-        </p>
 
         <div className="mt-4 flex items-end gap-6 sm:gap-8 text-left">
           <div>
@@ -148,12 +149,14 @@ function PlayerCard({
             <p className="mt-1.5 text-[10px] font-bold tracking-[0.3em] text-zinc-500">SCORE</p>
           </div>
           <div>
-            <p className="font-display text-4xl sm:text-5xl leading-none text-zinc-200">{r?.lifetimePrestige ?? "—"}</p>
-            <p className="mt-1.5 text-[10px] font-bold tracking-[0.3em] text-zinc-500">ACT WINS</p>
+            <p className="font-display text-4xl sm:text-5xl leading-none text-zinc-200">{s.wins}</p>
+            <p className="mt-1.5 text-[10px] font-bold tracking-[0.3em] text-zinc-500">
+              {s.windowLabel.startsWith("This Act") ? "ACT WINS" : "WINS"}
+            </p>
           </div>
           <div>
-            <p className="font-display text-4xl sm:text-5xl leading-none text-zinc-200">{s.accountLevel}</p>
-            <p className="mt-1.5 text-[10px] font-bold tracking-[0.3em] text-zinc-500">LEVEL</p>
+            <p className="font-display text-4xl sm:text-5xl leading-none text-zinc-200">{s.matches}</p>
+            <p className="mt-1.5 text-[10px] font-bold tracking-[0.3em] text-zinc-500">MATCHES</p>
           </div>
         </div>
 
@@ -190,59 +193,174 @@ function PlayerCard({
           {r && (r.gamesNeededForLeaderboard ?? 0) > 0 && (
             <div className="flex justify-between"><dt className="tracking-widest text-zinc-500">LEADERBOARD IN</dt><dd className="text-zinc-200 font-semibold">{r.gamesNeededForLeaderboard} games</dd></div>
           )}
-          {r?.latestMap && (
-            <div className="flex justify-between"><dt className="tracking-widest text-zinc-500">LAST RANKED</dt><dd className="text-zinc-200 font-semibold">{r.latestMap}{r.latestDate ? ` · ${r.latestDate.slice(0, 10)}` : ""}</dd></div>
-          )}
           {s.bestGame && (
             <div className="flex justify-between gap-2"><dt className="tracking-widest text-zinc-500 shrink-0">BEST GAME</dt><dd className="text-zinc-200 font-semibold text-right">{s.bestGame.kills} kills · {fmt(s.bestGame.acs)} ACS · {s.bestGame.map} ({s.bestGame.date}) {s.bestGame.won ? "W" : "L"}</dd></div>
           )}
         </dl>
 
-        {s.agents.length > 0 && (
+        {s.maps.length > 0 && (
           <div className="mt-4 text-left">
-            <p className="text-[10px] font-bold tracking-[0.25em] text-zinc-500">TOP AGENTS</p>
-            <ul className="mt-1.5 space-y-1 text-xs">
-              {s.agents.map((a) => (
-                <li key={a.name} className="flex justify-between items-center gap-2">
-                  <span className="flex items-center gap-2 text-zinc-200 font-semibold">
-                    {a.imageUrl && (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={a.imageUrl} alt="" className="h-6 w-6 rounded-full object-cover bg-ink" loading="lazy" />
-                    )}
-                    {a.name}
-                  </span>
-                  <span className="text-zinc-500 tabular-nums">{a.games}g · {fmt(a.winPct)}% · {fmt(a.acs)} ACS · {fmt(a.kd, 2)} KD</span>
-                </li>
-              ))}
-            </ul>
+            <p className="text-[10px] font-bold tracking-[0.25em] text-zinc-500">TOP MAPS</p>
+            <div className="mt-2 grid grid-cols-3 items-end gap-2">
+              {([s.maps[1], s.maps[0], s.maps[2]] as (typeof s.maps[number] | undefined)[])
+                .filter((m): m is NonNullable<typeof m> => !!m)
+                .map((m) => {
+                  const rank = m === s.maps[0] ? 1 : m === s.maps[1] ? 2 : 3;
+                  const center = rank === 1;
+                  return (
+                    <div key={m.name} className={`overflow-hidden border bg-ink ${center ? "border-valorant" : "border-line"}`}>
+                      {m.imageUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={m.imageUrl} alt={m.name} className={`w-full object-cover ${center ? "h-24 sm:h-28" : "h-16 sm:h-20"}`} loading="lazy" />
+                      ) : (
+                        <div className={center ? "h-24 sm:h-28 bg-panel" : "h-16 sm:h-20 bg-panel"} />
+                      )}
+                      <div className="flex items-start justify-between gap-2 p-2 text-left">
+                        <div className="min-w-0">
+                          <p className="text-xs font-bold truncate">{m.name}</p>
+                          <p className="text-[10px] tabular-nums text-zinc-500">{m.wins}W</p>
+                        </div>
+                        <div className="shrink-0 text-right">
+                          <p className="font-display text-lg leading-none">
+                            {fmt(m.winPct)}
+                            <span className="text-[11px] text-zinc-500">%</span>
+                          </p>
+                          <p className="text-[10px] tabular-nums text-zinc-500">{m.games}G</p>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+            </div>
           </div>
         )}
 
-        {s.maps.length > 0 && (
+        {s.agents.length > 0 && (
           <div className="mt-4 text-left">
-            <p className="text-[10px] font-bold tracking-[0.25em] text-zinc-500">MAPS</p>
-            <ul className="mt-1.5 space-y-1 text-xs">
-              {s.maps.slice(0, 5).map((m) => (
-                <li key={m.name} className="flex justify-between gap-2">
-                  <span className="text-zinc-200 font-semibold">{m.name}</span>
-                  <span className="text-zinc-500 tabular-nums">{m.games}g · {m.wins}W · {fmt(m.winPct)}%</span>
-                </li>
-              ))}
-            </ul>
+            <p className="text-[10px] font-bold tracking-[0.25em] text-zinc-500">TOP AGENTS</p>
+            <div className="mt-2 grid grid-cols-3 items-end gap-2">
+              {([s.agents[1], s.agents[0], s.agents[2]] as (typeof s.agents[number] | undefined)[])
+                .filter((a): a is NonNullable<typeof a> => !!a)
+                .map((a) => {
+                  const rank = a === s.agents[0] ? 1 : a === s.agents[1] ? 2 : 3;
+                  const center = rank === 1;
+                  return (
+                    <div
+                      key={a.name}
+                      className={`relative overflow-hidden border text-center ${center ? "border-valorant bg-[#20090e]" : "border-line bg-ink"}`}
+                    >
+                      {a.imageUrl && (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={a.imageUrl}
+                          alt={a.name}
+                          className={`w-full object-cover object-top bg-panel ${center ? "h-28 sm:h-32" : "h-20 sm:h-24"}`}
+                          loading="lazy"
+                        />
+                      )}
+                      <div className="p-2">
+                        <p className="text-[9px] font-bold tracking-widest text-zinc-500 uppercase truncate">{a.name}</p>
+                        {center && (
+                          <p className="mt-1 inline-block bg-valorant px-1.5 py-0.5 text-[8px] font-bold tracking-widest text-white">MVP</p>
+                        )}
+                        {center ? (
+                          <>
+                            <p className="font-display text-base sm:text-lg leading-tight mt-1">
+                              {a.kills} <span className="text-zinc-600">/</span> {a.deaths} <span className="text-zinc-600">/</span> {a.assists}
+                            </p>
+                            <p className="text-[8px] font-bold tracking-widest text-zinc-600">K/D/A</p>
+                            <p className="font-display text-lg leading-tight mt-1">
+                              {a.avgPerf != null ? a.avgPerf : "—"}
+                            </p>
+                            <p className="text-[8px] font-bold tracking-widest text-zinc-600">AVG PERF</p>
+                          </>
+                        ) : null}
+                        <p className="text-[10px] tabular-nums text-zinc-500 mt-1">
+                          {a.games}G · {fmt(a.winPct)}%
+                        </p>
+                      </div>
+                    </div>
+                  );
+                })}
+            </div>
           </div>
         )}
 
         {r?.seasonal && r.seasonal.length > 0 && (
           <div className="mt-4 text-left">
             <p className="text-[10px] font-bold tracking-[0.25em] text-zinc-500">ACT HISTORY</p>
-            <ul className="mt-1.5 space-y-1 text-xs">
-              {r.seasonal.slice(0, 4).map((se) => (
-                <li key={se.seasonShort} className="flex justify-between gap-2">
-                  <span className="text-zinc-500 uppercase">{se.seasonShort}</span>
-                  <span className="text-zinc-300 font-semibold">{se.endTierName} · {se.wins}W/{se.games}G</span>
-                </li>
-              ))}
-            </ul>
+            <div className="mt-2 pb-1">
+              <div className="relative w-full px-1">
+                <div className="absolute left-0 right-3 top-1/2 h-px -translate-y-1/2 bg-line" />
+                <span className="absolute right-0 top-1/2 -translate-y-1/2 border-y-[5px] border-l-[8px] border-y-transparent border-l-zinc-500" />
+                <div className="relative flex justify-between">
+                  {[...r.seasonal]
+                    .sort((a, b) => {
+                      const key = (s: string) => {
+                        const m = s.match(/e(\d+)a(\d+)/i);
+                        return m ? Number(m[1]) * 100 + Number(m[2]) : 0;
+                      };
+                      return key(a.seasonShort) - key(b.seasonShort);
+                    })
+                    .slice(-6)
+                    .map((se, idx) => {
+                      const above = idx % 2 === 0;
+                      const isPeak = r.peakTierId != null && se.endTierId === r.peakTierId;
+                      const color = se.color ?? "#71717a";
+                      const node = (
+                        <div className="flex flex-col items-center text-center">
+                          <div className="relative">
+                            {isPeak && (
+                              <span className="absolute left-1/2 top-1/2 h-16 w-16 -translate-x-1/2 -translate-y-1/2 rounded-full bg-valorant/25 blur-lg" />
+                            )}
+                            {se.iconUrl ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={se.iconUrl}
+                                alt={se.endTierName}
+                                className="relative h-9 w-9"
+                                style={isPeak ? { filter: "drop-shadow(0 0 8px rgba(255,70,85,0.6))" } : undefined}
+                                loading="lazy"
+                              />
+                            ) : (
+                              <span className="relative block h-9 w-9 rounded-full bg-ink border border-line" />
+                            )}
+                          </div>
+                          <span
+                            className="mt-1 max-w-full truncate rounded-full border px-1.5 py-0.5 text-[9px] font-bold"
+                            style={{ borderColor: color, backgroundColor: `${color}22` }}
+                          >
+                            {se.endTierName}
+                          </span>
+                          <p className="mt-1 max-w-full truncate text-[9px] font-bold tracking-widest text-zinc-400 uppercase">
+                            {se.seasonShort} · {se.wins}W/{se.games}G
+                          </p>
+                          {isPeak && <p className="text-[8px] font-bold tracking-widest text-valorant">PEAK</p>}
+                        </div>
+                      );
+                      return (
+                        <div key={se.seasonShort} className="flex h-44 min-w-0 flex-1 flex-col items-center">
+                          {above ? (
+                            <>
+                              {node}
+                              <span className="my-1 w-px flex-1 border-l border-dashed border-zinc-700" />
+                              <span className="h-2.5 w-2.5 rounded-full ring-2 ring-ink" style={{ backgroundColor: color }} />
+                              <span className="flex-1" />
+                            </>
+                          ) : (
+                            <>
+                              <span className="flex-1" />
+                              <span className="h-2.5 w-2.5 rounded-full ring-2 ring-ink" style={{ backgroundColor: color }} />
+                              <span className="my-1 w-px flex-1 border-l border-dashed border-zinc-700" />
+                              {node}
+                            </>
+                          )}
+                        </div>
+                      );
+                    })}
+                </div>
+              </div>
+            </div>
           </div>
         )}
           </>
@@ -365,7 +483,14 @@ export default async function ResultPage({
         <Link href="/" className="font-display text-2xl tracking-wide">
           NOTTENZ<span className="text-valorant">.</span>
         </Link>
-        <span className="text-[10px] sm:text-[11px] tracking-[0.3em] text-zinc-500 truncate pl-4">{top.stats.windowLabel.toUpperCase()}</span>
+        <WindowSelect
+          value={windowKey}
+          baseParams={(() => {
+            const params = new URLSearchParams();
+            for (const id of ids) params.append("p", id.label);
+            return params.toString();
+          })()}
+        />
       </header>
 
       <div className="max-w-6xl mx-auto px-6 pb-16">
@@ -376,19 +501,38 @@ export default async function ResultPage({
               label: "OVERVIEW",
               content: (
                 <>
-                  <div
-                    className={
-                      players.length === 1
-                        ? "grid gap-4 w-full max-w-xl mx-auto"
-                        : `grid gap-4 sm:grid-cols-2 ${players.length > 2 ? "lg:grid-cols-3" : ""}`
-                    }
-                  >
-                    {players.map((p, i) => (
-                      <PlayerCard key={`ov-${i}`} player={p} place={i + 1} showPlaceBadge={players.length > 1} />
-                    ))}
-                  </div>
-                  <div className="mt-6">
-                    <ComparisonGraph players={players} />
+                  {/* Solo: card left, charts right. Multiplayer: cards in a row, charts below. */}
+                  {players.length === 1 ? (
+                    <div className="grid gap-4 lg:grid-cols-[2fr_3fr] items-start">
+                      <div className="min-w-0 max-w-xl w-full mx-auto lg:mx-0">
+                        <PlayerCard player={players[0]} place={1} showPlaceBadge={false} />
+                      </div>
+                      <div className="min-w-0 lg:sticky lg:top-6">
+                        <ComparisonGraph players={players} />
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      <div className={`grid gap-4 sm:grid-cols-2 ${players.length > 2 ? "xl:grid-cols-3" : ""}`}>
+                        {players.map((p, i) => (
+                          <PlayerCard key={`ov-${i}`} player={p} place={i + 1} />
+                        ))}
+                      </div>
+                      <div className="mt-6">
+                        <ComparisonGraph players={players} />
+                      </div>
+                    </>
+                  )}
+                  <div className="mt-8">
+                    <p className="font-display text-xl mb-3">MATCHES</p>
+                    <RecentGamesTab
+                      players={players.map((p, i) => ({
+                        label: p.stats.riotId.label,
+                        name: p.stats.riotId.name,
+                        color: PLAYER_COLORS[i % PLAYER_COLORS.length],
+                        games: p.stats.recentGames,
+                      }))}
+                    />
                   </div>
                 </>
               ),
@@ -425,20 +569,6 @@ export default async function ResultPage({
                     name: p.stats.riotId.name,
                     color: PLAYER_COLORS[i % PLAYER_COLORS.length],
                     summaries: p.stats.agentSummaries,
-                  }))}
-                />
-              ),
-            },
-            {
-              id: "games",
-              label: "LAST 10",
-              content: (
-                <RecentGamesTab
-                  players={players.map((p, i) => ({
-                    label: p.stats.riotId.label,
-                    name: p.stats.riotId.name,
-                    color: PLAYER_COLORS[i % PLAYER_COLORS.length],
-                    games: p.stats.recentGames,
                   }))}
                 />
               ),

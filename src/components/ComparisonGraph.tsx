@@ -5,9 +5,9 @@ import { PLAYER_COLORS } from "@/lib/colors";
 import type { ScoredPlayer } from "@/lib/types";
 
 const METRICS: { label: string; get: (p: ScoredPlayer) => number; max: number; format: (n: number) => string }[] = [
-  { label: "ACS", get: (p) => p.stats.acs, max: 320, format: (n) => n.toFixed(0) },
-  { label: "K/D", get: (p) => p.stats.kd, max: 1.6, format: (n) => n.toFixed(2) },
-  { label: "KDA", get: (p) => p.stats.kda, max: 2.2, format: (n) => n.toFixed(2) },
+  { label: "ACS", get: (p) => p.stats.acs, max: 400, format: (n) => n.toFixed(0) },
+  { label: "K/D", get: (p) => p.stats.kd, max: 2.0, format: (n) => n.toFixed(2) },
+  { label: "KDA", get: (p) => p.stats.kda, max: 2.5, format: (n) => n.toFixed(2) },
   { label: "ADR", get: (p) => p.stats.adr, max: 200, format: (n) => n.toFixed(0) },
   { label: "WIN %", get: (p) => p.stats.winPct, max: 100, format: (n) => `${n.toFixed(0)}%` },
   { label: "HEADSHOT %", get: (p) => p.stats.hsPct, max: 50, format: (n) => `${n.toFixed(0)}%` },
@@ -42,31 +42,25 @@ export default function ComparisonGraph({ players }: { players: ScoredPlayer[] }
             </button>
           );
         })}
-        {selected !== null && (
-          <button
-            type="button"
-            onClick={() => setSelected(null)}
-            className="text-[11px] font-bold tracking-widest text-zinc-500 hover:text-white"
-          >
-            RESET
-          </button>
-        )}
       </div>
       <div className="space-y-4">
         {METRICS.map((m) => {
           const fieldMax = m.max; // bars are out of a fixed ceiling per metric
           return (
             <div key={m.label}>
-              <p className="text-[11px] font-bold tracking-[0.25em] text-zinc-500 mb-1.5">
-                {m.label} <span className="text-zinc-600 tracking-normal">/ {m.max}</span>
-              </p>
+              <p className="text-[11px] font-bold tracking-[0.25em] text-zinc-500 mb-1.5">{m.label}</p>
               <div className="space-y-1">
                 {players.map((p, i) => {
                   const v = m.get(p);
                   const pct = Math.min(100, (v / fieldMax) * 100);
                   const best = v === maxOf(m.get);
                   return (
-                    <div key={i} className="flex items-center gap-2 sm:gap-3" style={{ opacity: opacityFor(i, best) }}>
+                    <div
+                      key={i}
+                      className="flex items-center gap-2 sm:gap-3"
+                      style={{ opacity: opacityFor(i, best) }}
+                      title={`${p.stats.riotId.label} — ${m.label}: ${m.format(v)} / ${m.max}`}
+                    >
                       <span className="w-24 sm:w-32 shrink-0 truncate text-[11px] text-zinc-400">{p.stats.riotId.name}</span>
                       <div className="h-2.5 flex-1 bg-ink">
                         <div

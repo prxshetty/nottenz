@@ -1,8 +1,11 @@
 import { cache } from "react";
 
 export interface RankIcon {
+  name: string | null;
   small: string | null;
   large: string | null;
+  /** Tier accent colour ("rrggbb" from the API) normalized to #rrggbb. */
+  color: string | null;
 }
 
 const TIERS_URL = "https://valorant-api.com/v1/competitivetiers?language=en-US";
@@ -21,8 +24,13 @@ export function normalizeRankIcons(raw: unknown): Map<number, RankIcon> {
       const rec = t as Record<string, any>;
       if (typeof rec.tier !== "number") continue;
       map.set(rec.tier, {
+        name: typeof rec.tierName === "string" ? rec.tierName : null,
         small: typeof rec.smallIcon === "string" ? rec.smallIcon : null,
         large: typeof rec.largeIcon === "string" ? rec.largeIcon : null,
+        color:
+          typeof rec.color === "string" && /^[0-9a-fA-F]{6,8}$/.test(rec.color)
+            ? `#${rec.color.slice(0, 6)}`
+            : null,
       });
     }
     break;
