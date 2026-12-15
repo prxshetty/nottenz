@@ -12,7 +12,7 @@ export interface ResultTab {
 export default function ResultTabs({ tabs }: { tabs: ResultTab[] }) {
   const [active, setActive] = useState(tabs[0]?.id);
   const btn = (isActive: boolean) =>
-    `flex-1 py-3 text-xs sm:text-sm font-bold tracking-[0.2em] sm:tracking-[0.25em] transition-colors border-b-2 -mb-px ${
+    `flex-1 min-w-0 whitespace-nowrap px-1 py-3 text-[10px] sm:text-sm font-bold tracking-[0.08em] sm:tracking-[0.25em] transition-colors border-b-2 -mb-px ${
       isActive ? "border-valorant text-white" : "border-transparent text-zinc-500 hover:text-zinc-200"
     }`;
   return (

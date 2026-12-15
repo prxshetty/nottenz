@@ -145,8 +145,8 @@ function timeAgo(iso: string): string {
 function StatCol({ label, value, className = "" }: { label: string; value: string; className?: string }) {
   return (
     <div className="shrink-0 text-right">
-      <p className="text-[9px] font-bold tracking-widest text-zinc-500">{label}</p>
-      <p className={`text-sm font-bold tabular-nums ${className}`}>{value}</p>
+      <p className="text-[8px] sm:text-[9px] font-bold tracking-widest text-zinc-500">{label}</p>
+      <p className={`text-xs sm:text-sm font-bold tabular-nums ${className}`}>{value}</p>
     </div>
   );
 }
@@ -295,18 +295,18 @@ export default function RecentGamesTab({ players }: { players: RecentPlayerInput
                       />
                       {g.agentImageUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element
-                        <img src={g.agentImageUrl} alt={g.agentName} className="h-12 w-12 rounded-md object-cover bg-ink shrink-0" loading="lazy" />
+                        <img src={g.agentImageUrl} alt={g.agentName} className="h-10 w-10 sm:h-12 sm:w-12 rounded-md object-cover bg-ink shrink-0" loading="lazy" />
                       ) : (
-                        <span className="h-12 w-12 rounded-md bg-ink border border-line shrink-0" />
+                        <span className="h-10 w-10 sm:h-12 sm:w-12 rounded-md bg-ink border border-line shrink-0" />
                       )}
-                      <div className="min-w-[118px] shrink-0">
-                        <p className="flex items-center gap-1.5 text-[10px] text-zinc-500 truncate">
+                      <div className="min-w-[104px] flex-1 sm:flex-none sm:min-w-[150px]">
+                        <p className="flex items-center gap-1.5 text-[10px] text-zinc-500 min-w-0">
                           <span className="h-2 w-2 shrink-0" style={{ backgroundColor: p.color }} />
                           <span className="truncate">
                             {p.name} · {timeAgo(g.startedAt)} {"//"} {g.mode}
                           </span>
                         </p>
-                        <p className="font-bold flex items-center gap-2">
+                        <p className="font-bold flex items-center gap-2 min-w-0">
                           <span className="truncate">{g.map}</span>
                           {g.tierIconUrl && (
                             // eslint-disable-next-line @next/next/no-img-element
@@ -314,7 +314,7 @@ export default function RecentGamesTab({ players }: { players: RecentPlayerInput
                           )}
                         </p>
                       </div>
-                      <div className="flex flex-1 items-center justify-end gap-4 sm:gap-6 min-w-0">
+                      <div className="flex items-center justify-end gap-2.5 sm:gap-6 min-w-0 shrink-0">
                         <StatCol
                           label={g.perfScore != null ? "PERF" : "SCORE"}
                           value={g.perfScore != null ? Math.round(g.perfScore).toString() : g.score.toLocaleString()}
@@ -331,12 +331,14 @@ export default function RecentGamesTab({ players }: { players: RecentPlayerInput
                           <p className="text-[9px] font-bold tracking-widest text-zinc-500">DDΔ</p>
                           <p className="text-sm font-bold tabular-nums text-zinc-100">{`${dd >= 0 ? "+" : ""}${Math.round(dd)}`}</p>
                         </div>
-                        <StatCol label="ACS" value={Math.round(g.acs).toString()} className="text-white" />
-                        <div className="w-[76px] shrink-0 text-right">
-                          <p className="font-display text-sm leading-tight" style={{ color: g.won ? "#35f2a6" : "#ff4655" }}>
+                        <div className="hidden sm:block">
+                          <StatCol label="ACS" value={Math.round(g.acs).toString()} className="text-white" />
+                        </div>
+                        <div className="w-14 sm:w-[76px] shrink-0 text-right">
+                          <p className="font-display text-[11px] sm:text-sm leading-tight" style={{ color: g.won ? "#35f2a6" : "#ff4655" }}>
                             {g.won ? "VICTORY" : "DEFEAT"}
                           </p>
-                          <p className="text-[11px] tabular-nums text-zinc-400">{g.roundScore.replace("-", " : ")}</p>
+                          <p className="text-[10px] sm:text-[11px] tabular-nums text-zinc-400">{g.roundScore.replace("-", " : ")}</p>
                         </div>
                       </div>
                     </div>
