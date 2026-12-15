@@ -57,3 +57,22 @@ body {
   from { background-position-x: 0; }
   to { background-position-x: -904px; }
 }
+
+.sprite-loader-sm {
+  width: 57px;
+  height: 90px;
+  background-image: url("/viper-sprite.webp");
+  background-size: 452px 90px;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+  animation: viper-sprite-sm 0.9s steps(8) infinite;
+}
+@keyframes viper-sprite-sm {
+  from { background-position-x: 0; }
+  to { background-position-x: -452px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sprite-loader-sm {
+    animation: none;
+  }
+}
