@@ -9,7 +9,7 @@ export default function HomePage() {
           src="/watermark.webp"
           alt=""
           aria-hidden
-          className="pointer-events-none select-none absolute inset-y-0 right-0 h-full w-auto object-contain object-right opacity-[0.13] sm:opacity-[0.18]"
+          className="pointer-events-none select-none absolute bottom-0 -right-[16%] sm:right-0 h-[64%] sm:h-full w-auto object-contain object-right opacity-[0.22] sm:opacity-[0.18]"
           style={{
             WebkitMaskImage: "linear-gradient(to right, transparent 0%, black 45%)",
             maskImage: "linear-gradient(to right, transparent 0%, black 45%)",
