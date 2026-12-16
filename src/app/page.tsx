@@ -12,7 +12,7 @@ export default function HomePage() {
         src="/footer-art.jpg"
         alt=""
         aria-hidden
-        className="pointer-events-none absolute inset-0 h-full w-full select-none object-cover object-[82%_center] opacity-30"
+        className="pointer-events-none absolute inset-0 h-full w-full select-none object-cover object-[68%_center] sm:object-[82%_center] opacity-30"
         style={{
           WebkitMaskImage: "linear-gradient(to right, transparent 0%, black 45%)",
           maskImage: "linear-gradient(to right, transparent 0%, black 45%)",

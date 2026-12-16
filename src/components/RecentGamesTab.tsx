@@ -37,8 +37,8 @@ function timeAgo(iso: string): string {
 function StatCol({ label, value, className = "" }: { label: string; value: string; className?: string }) {
   return (
     <div className="shrink-0 text-right">
-      <p className="font-pixel text-base leading-none tracking-widest text-zinc-500">{label}</p>
-      <p className={`font-pixel text-xl leading-tight tabular-nums ${className}`}>{value}</p>
+      <p className="font-pixel text-xs sm:text-base leading-none tracking-wide sm:tracking-widest text-zinc-500">{label}</p>
+      <p className={`font-pixel text-base sm:text-xl leading-tight tabular-nums ${className}`}>{value}</p>
     </div>
   );
 }
@@ -574,7 +574,7 @@ export default function RecentGamesTab({
                         const dim = isolated.size > 0 && !isolated.has(pi);
                         if (!g) {
                           return (
-                            <div key={pi} className="flex items-center gap-3 border-t border-line px-4 py-2 text-xs text-zinc-600" style={{ opacity: dim ? 0.25 : 1 }}>
+                            <div key={pi} className="flex items-center gap-3 border-t border-line px-3 sm:px-4 py-2 text-xs text-zinc-600" style={{ opacity: dim ? 0.25 : 1 }}>
                               <span className="h-10 w-10 sm:h-12 sm:w-12 rounded-md bg-ink border border-line shrink-0" />
                               <span className="truncate">{p.name}: no game in this slot</span>
                             </div>
@@ -592,7 +592,7 @@ export default function RecentGamesTab({
                               setExpanded((prev) => (prev?.slot === slot && prev?.pi === pi ? null : { slot, pi }));
                               setDetailTab("scoreboard");
                             }}
-                            className="relative flex cursor-pointer items-center gap-3 border-t border-line px-4 py-2"
+                            className="relative flex flex-wrap sm:flex-nowrap cursor-pointer items-center gap-x-2 gap-y-1.5 sm:gap-3 border-t border-line px-3 sm:px-4 py-2"
                             style={{
                               background: g.won ? "rgba(53,242,166,0.055)" : "rgba(255,70,85,0.045)",
                               opacity: dim ? 0.18 : 1,
@@ -607,69 +607,77 @@ export default function RecentGamesTab({
                               <img
                                 src={imgSrc(pxAgents, g.agentName, g.agentImageUrl)}
                                 alt={g.agentName}
-                                className={`h-14 w-14 sm:h-16 sm:w-16 object-contain shrink-0 ${pxAgents.includes(agentSlug(g.agentName)) ? "" : "bg-ink border border-line"}`}
+                                className={`h-10 w-10 sm:h-16 sm:w-16 object-contain shrink-0 ${pxAgents.includes(agentSlug(g.agentName)) ? "" : "bg-ink border border-line"}`}
                                 loading="lazy"
                               />
                             ) : (
                               <span className="h-10 w-10 sm:h-12 sm:w-12 bg-ink border border-line shrink-0" />
                             )}
-                            <div className="min-w-[104px] flex-1 sm:flex-none sm:min-w-[150px]">
-                              <p className="flex min-w-0 items-center gap-2 font-pixel text-lg leading-none">
-                                <span className="truncate" style={{ color: p.color }}>
+                            <div className="min-w-0 flex-1 sm:flex-none sm:min-w-[150px]">
+                              <p className="flex min-w-0 items-center gap-2 font-pixel text-base sm:text-lg leading-none">
+                                <span className="min-w-0 truncate" style={{ color: p.color }}>
                                   {p.name}
                                   {modeFilter === "all" && g.mode.toLowerCase() !== "competitive" ? ` · ${g.mode}` : ""}
                                 </span>
-                                <span className="shrink-0 font-pixel text-sm leading-none whitespace-nowrap text-zinc-500">
+                                <span className="shrink-0 font-pixel text-xs sm:text-sm leading-none whitespace-nowrap text-zinc-500">
                                   {timeAgo(g.startedAt)} · {new Date(g.startedAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}
                                 </span>
                               </p>
                               <p className="flex items-center gap-2 min-w-0">
-                                <span className="truncate font-pixel text-2xl leading-none">{g.map}</span>
-                                {boardPos > 0 && <span className="font-pixel text-xl leading-none text-pix">#{boardPos}</span>}
+                                <span className="min-w-0 truncate font-pixel text-xl sm:text-2xl leading-none">{g.map}</span>
+                                {boardPos > 0 && <span className="shrink-0 font-pixel text-lg sm:text-xl leading-none text-pix">#{boardPos}</span>}
                               </p>
                             </div>
-                            <div className="flex flex-1 items-center justify-between gap-3 min-w-0">
-                              <div className="w-14 shrink-0 text-right">
+                            <div className="order-last flex w-full min-w-0 items-center justify-between gap-2 sm:order-none sm:w-auto sm:flex-1 sm:gap-3">
+                              <div className="min-w-0 flex-1 sm:flex-none sm:w-14 text-right">
                                 <StatCol
                                   label={g.perfScore != null ? "PERF" : "SCORE"}
                                   value={g.perfScore != null ? Math.round(g.perfScore).toString() : g.score.toLocaleString()}
                                   className="text-zinc-100"
                                 />
                               </div>
-                              <div className="w-10 shrink-0 text-right">
+                              <div className="min-w-0 flex-1 sm:flex-none sm:w-10 text-right">
                                 <StatCol label="K/D" value={kd.toFixed(1)} className={kd >= 1 ? "text-[#35f2a6]" : "text-red-400"} />
                               </div>
-                              <div className="hidden md:block w-[104px] shrink-0 text-right">
-                                <p className="font-pixel text-base leading-none tracking-widest text-zinc-500">K/D/A</p>
-                                <p className="whitespace-nowrap font-pixel text-xl leading-tight tabular-nums text-zinc-100">
-                                  {g.kills} <span className="text-zinc-600">/</span> {g.deaths} <span className="text-zinc-600">/</span> {g.assists}
+                              <div className="block sm:hidden md:block min-w-0 flex-[1.7] md:flex-none md:w-[104px] text-right">
+                                <p className="font-pixel text-xs sm:text-base leading-none tracking-wide sm:tracking-widest text-zinc-500">K/D/A</p>
+                                <p className="whitespace-nowrap font-pixel text-sm sm:text-xl leading-tight tabular-nums text-zinc-100">
+                                  {g.kills}
+                                  <span className="hidden sm:inline"> </span>
+                                  <span className="text-zinc-600">/</span>
+                                  <span className="hidden sm:inline"> </span>
+                                  {g.deaths}
+                                  <span className="hidden sm:inline"> </span>
+                                  <span className="text-zinc-600">/</span>
+                                  <span className="hidden sm:inline"> </span>
+                                  {g.assists}
                                 </p>
                               </div>
-                              <div className="hidden lg:block w-12 shrink-0 text-right">
+                              <div className="block sm:hidden lg:block min-w-0 flex-1 lg:flex-none lg:w-12 text-right">
                                 <StatCol label="HS" value={`${Math.round(g.hsPct)}%`} className="text-zinc-100" />
                               </div>
-                              <div className="hidden lg:block w-12 shrink-0 text-right">
-                                <p className="font-pixel text-base leading-none tracking-widest text-zinc-500">DDΔ</p>
-                                <p className="font-pixel text-xl leading-tight tabular-nums text-zinc-100">{`${dd >= 0 ? "+" : ""}${Math.round(dd)}`}</p>
+                              <div className="hidden lg:block lg:w-12 lg:shrink-0 text-right">
+                                <p className="font-pixel text-xs sm:text-base leading-none tracking-wide sm:tracking-widest text-zinc-500">DDΔ</p>
+                                <p className="font-pixel text-base sm:text-xl leading-tight tabular-nums text-zinc-100">{`${dd >= 0 ? "+" : ""}${Math.round(dd)}`}</p>
                               </div>
-                              <div className="hidden sm:block w-10 shrink-0 text-right">
+                              <div className="min-w-0 flex-1 sm:flex-none sm:w-10 text-right">
                                 <StatCol label="ACS" value={Math.round(g.acs).toString()} className="text-zinc-100" />
                               </div>
-                              <div className="hidden sm:block w-12 shrink-0 text-right">
-                                <p className="font-pixel text-base leading-none tracking-widest text-zinc-500">RANK</p>
+                              <div className="min-w-0 flex-1 sm:flex-none sm:w-12 text-right">
+                                <p className="font-pixel text-xs sm:text-base leading-none tracking-wide sm:tracking-widest text-zinc-500">RANK</p>
                                 {g.tierIconUrl ? (
                                   // eslint-disable-next-line @next/next/no-img-element
-                                  <img src={g.tierIconUrl} alt="" className="ml-auto h-6 w-6 object-contain" loading="lazy" />
+                                  <img src={g.tierIconUrl} alt="" className="ml-auto h-5 w-5 sm:h-6 sm:w-6 object-contain" loading="lazy" />
                                 ) : (
-                                  <p className="font-pixel text-xl leading-tight text-zinc-600">—</p>
+                                  <p className="font-pixel text-base sm:text-xl leading-tight text-zinc-600">—</p>
                                 )}
                               </div>
                             </div>
-                            <div className="ml-4 w-24 sm:w-28 shrink-0 text-right">
-                              <p className="font-pixel text-lg sm:text-xl leading-none" style={{ color: g.won ? "#35f2a6" : "#ff4655" }}>
+                            <div className="ml-auto sm:ml-4 w-[60px] sm:w-28 shrink-0 text-right">
+                              <p className="font-pixel text-sm sm:text-xl leading-none whitespace-nowrap" style={{ color: g.won ? "#35f2a6" : "#ff4655" }}>
                                 {g.won ? "VICTORY" : "DEFEAT"}
                               </p>
-                              <p className="font-pixel text-xl tabular-nums text-zinc-100">{g.roundScore.replace("-", " : ")}</p>
+                              <p className="font-pixel text-base sm:text-xl tabular-nums text-zinc-100">{g.roundScore.replace("-", " : ")}</p>
                             </div>
                           </div>
                         );
@@ -701,7 +709,7 @@ export default function RecentGamesTab({
                               e.stopPropagation();
                               setDetailTab(key);
                             }}
-                            className={`-mb-[3px] border-b-4 px-1 pb-2 font-pixel text-xl leading-none ${
+                            className={`-mb-[3px] border-b-4 px-1 pb-2 font-pixel text-lg sm:text-xl leading-none ${
                               detailTab === key ? "border-pix text-zinc-100" : "border-transparent text-zinc-500 hover:text-zinc-200"
                             }`}
                           >
@@ -710,7 +718,7 @@ export default function RecentGamesTab({
                         ))}
                       </div>
                       {board?.durationMs ? (
-                        <p className="px-4 pt-3 font-pixel text-lg leading-none text-zinc-500">
+                        <p className="px-4 pt-3 font-pixel text-base sm:text-lg leading-none text-zinc-500">
                           {Math.floor(board.durationMs / 60000)}:{String(Math.floor((board.durationMs % 60000) / 1000)).padStart(2, "0")} · {panelGame.date} ·{" "}
                           {new Date(panelGame.startedAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}
                         </p>
@@ -728,34 +736,34 @@ export default function RecentGamesTab({
                                 .map((team, ti) => (
                                 <div key={ti} className="border-[3px] border-line bg-panel p-3" style={{ opacity: team.won ? 1 : 0.8 }}>
                                   <div className="flex items-baseline justify-between gap-2 mb-2">
-                                    <p className="font-pixel text-xl leading-none" style={{ color: team.won ? "#35f2a6" : "#ff4655" }}>
+                                    <p className="font-pixel text-lg sm:text-xl leading-none" style={{ color: team.won ? "#35f2a6" : "#ff4655" }}>
                                       {team.won ? "VICTORY" : "DEFEAT"}
                                     </p>
-                                    <span className="flex shrink-0 items-center gap-1.5 font-pixel text-lg leading-none text-zinc-400">
+                                    <span className="flex shrink-0 items-center gap-1.5 font-pixel text-base sm:text-lg leading-none text-zinc-400">
                                       {team.avgTierIconUrl && (
                                         // eslint-disable-next-line @next/next/no-img-element
-                                        <img src={team.avgTierIconUrl} alt={team.avgTierName ?? ""} className="h-6 w-6 object-contain" loading="lazy" />
+                                        <img src={team.avgTierIconUrl} alt={team.avgTierName ?? ""} className="h-5 w-5 sm:h-6 sm:w-6 object-contain" loading="lazy" />
                                       )}
                                       {team.avgTierName ? `AVG ${team.avgTierName.toUpperCase()}` : ""}
                                     </span>
                                   </div>
-                                  <div className="grid grid-cols-[28px_44px_minmax(0,1fr)_36px_52px_88px_44px] items-center gap-2 px-1.5 pb-1.5 font-pixel text-base leading-none tracking-widest text-zinc-500">
+                                  <div className="grid grid-cols-[18px_28px_minmax(0,1fr)_50px_56px_30px] sm:grid-cols-[28px_44px_minmax(0,1fr)_36px_52px_88px_44px] items-center gap-1 sm:gap-2 px-1.5 pb-1.5 font-pixel text-sm sm:text-base leading-none tracking-normal sm:tracking-widest text-zinc-500">
                                     <span>#</span>
                                     <span>AGENT</span>
-                                    <span>PLAYER</span>
-                                    <span>RANK</span>
+                                    <span className="min-w-0 truncate">PLAYER</span>
+                                    <span className="hidden sm:block">RANK</span>
                                     <span className="text-right">PERF</span>
                                     <span className="text-right">K/D/A</span>
                                     <span className="text-right">ACS</span>
                                   </div>
-                                  <ul className="space-y-1.5 font-pixel text-lg leading-none">
+                                  <ul className="space-y-1.5 font-pixel text-base sm:text-lg leading-none">
                                     {team.players.map((sp, si) => {
                                       const comparedIdx = players.findIndex((p) => p.name.toLowerCase() === sp.name.toLowerCase());
                                       return (
                                         <li
                                           key={si}
                                           title={`Game ID: ${board.matchId}`}
-                                          className={`relative grid grid-cols-[28px_44px_minmax(0,1fr)_36px_52px_88px_44px] items-center gap-2 rounded py-1 pl-3 pr-1.5 ${comparedIdx >= 0 ? "bg-white/5 font-bold" : ""}`}
+                                          className={`relative grid grid-cols-[18px_28px_minmax(0,1fr)_50px_56px_30px] sm:grid-cols-[28px_44px_minmax(0,1fr)_36px_52px_88px_44px] items-center gap-1 sm:gap-2 rounded py-1 pl-3 pr-1.5 ${comparedIdx >= 0 ? "bg-white/5 font-bold" : ""}`}
                                         >
                                           {comparedIdx >= 0 && (
                                             <span
@@ -763,10 +771,10 @@ export default function RecentGamesTab({
                                               style={{ backgroundColor: players[comparedIdx].color }}
                                             />
                                           )}
-                                          <span className="font-pixel text-base text-zinc-500">{boardPosByPlayer.get(sp)}</span>
+                                          <span className="font-pixel text-sm sm:text-base text-zinc-500">{boardPosByPlayer.get(sp)}</span>
                                           {sp.agentImageUrl ? (
                                             // eslint-disable-next-line @next/next/no-img-element
-                                            <img src={imgSrc(pxAgents, sp.agentName, sp.agentImageUrl)} alt={sp.agentName} className={`h-7 w-7 object-contain shrink-0 ${pxAgents.includes(agentSlug(sp.agentName)) ? "" : "bg-ink"}`} loading="lazy" />
+                                            <img src={imgSrc(pxAgents, sp.agentName, sp.agentImageUrl)} alt={sp.agentName} className={`h-6 w-6 sm:h-7 sm:w-7 object-contain shrink-0 ${pxAgents.includes(agentSlug(sp.agentName)) ? "" : "bg-ink"}`} loading="lazy" />
                                           ) : (
                                             <span className="h-7 w-7 rounded-full bg-ink border border-line shrink-0" />
                                           )}
@@ -779,9 +787,9 @@ export default function RecentGamesTab({
                                           </Link>
                                           {sp.tierIconUrl ? (
                                             // eslint-disable-next-line @next/next/no-img-element
-                                            <img src={sp.tierIconUrl} alt="" className="h-5 w-5 shrink-0" loading="lazy" />
+                                            <img src={sp.tierIconUrl} alt="" className="hidden sm:block h-5 w-5 shrink-0" loading="lazy" />
                                           ) : (
-                                            <span className="h-5 w-5 shrink-0" />
+                                            <span className="hidden sm:block h-5 w-5 shrink-0" />
                                           )}
                                           <span className="text-right tabular-nums text-zinc-100">
                                             {sp.perfScore != null ? Math.round(sp.perfScore) : sp.combatScore.toLocaleString()}

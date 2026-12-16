@@ -68,7 +68,7 @@ export default function ComparisonGraph({ players }: { players: ScoredPlayer[] }
                         onClick={() => toggle(i)}
                         aria-pressed={isolated.has(i)}
                         title={`Isolate ${p.stats.riotId.label}`}
-                        className="w-24 sm:w-32 shrink-0 cursor-pointer truncate text-left font-pixel text-lg text-zinc-300 hover:text-pix"
+                        className="w-20 sm:w-32 shrink-0 cursor-pointer truncate text-left font-pixel text-base sm:text-lg text-zinc-300 hover:text-pix"
                       >
                         {p.stats.riotId.name}
                       </button>
@@ -92,7 +92,7 @@ export default function ComparisonGraph({ players }: { players: ScoredPlayer[] }
                           />
                         </div>
                       )}
-                      <span className={`w-12 shrink-0 text-right font-pixel text-lg tabular-nums ${best && isolated.size === 0 ? "text-pix" : "text-zinc-500"}`}>
+                      <span className={`w-10 sm:w-12 shrink-0 text-right font-pixel text-base sm:text-lg tabular-nums ${best && isolated.size === 0 ? "text-pix" : "text-zinc-500"}`}>
                         {m.format(v)}
                       </span>
                     </div>

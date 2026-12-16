@@ -48,9 +48,9 @@ function FormChips({ form, streak }: { form: boolean[]; streak: ScoredPlayer["st
   return (
     <div className="mt-4 text-left">
       <div className="flex items-center justify-between">
-        <span className="font-pixel text-lg leading-none text-zinc-500">RECENT FORM</span>
+        <span className="font-pixel text-base sm:text-lg leading-none text-zinc-500">RECENT FORM</span>
         {streak && (
-          <span className="font-pixel text-lg leading-none text-zinc-400">
+          <span className="font-pixel text-base sm:text-lg leading-none text-zinc-400">
             STREAK <span className={streak.type === "W" ? "text-[#35f2a6]" : "text-valorant"}>{streak.count}{streak.type}</span>
           </span>
         )}
@@ -59,7 +59,7 @@ function FormChips({ form, streak }: { form: boolean[]; streak: ScoredPlayer["st
         {form.map((won, i) => (
           <span
             key={i}
-            className={`flex-1 text-center py-0.5 font-pixel text-lg leading-none ${won ? "chip-w" : "chip-l"}`}
+            className={`flex-1 text-center py-0.5 font-pixel text-base sm:text-lg leading-none ${won ? "chip-w" : "chip-l"}`}
           >
             {won ? "W" : "L"}
           </span>
@@ -91,7 +91,7 @@ function PlayerCard({
   const hasPx = pxPath ? existsSync(join(process.cwd(), "public", pxPath)) : false;
   return (
     <details open={defaultOpen} className={`px-card group relative ${isWinner ? "px-card-pix" : ""}`} style={isWinner ? undefined : { borderColor: colorHex }}>
-      <summary className="flex cursor-pointer list-none items-center gap-4 p-4 [&::-webkit-details-marker]:hidden" style={showPlaceBadge ? { paddingLeft: 40 } : undefined}>
+      <summary className="flex cursor-pointer list-none items-center gap-2.5 sm:gap-4 p-2.5 sm:p-4 [&::-webkit-details-marker]:hidden" style={showPlaceBadge ? { paddingLeft: 40 } : undefined}>
         {showPlaceBadge && (
           <div aria-hidden className="absolute inset-y-0 left-0 flex w-6 items-center justify-center" style={{ backgroundColor: colorHex }}>
             <span className="rotate-180 font-display text-[10px] leading-none text-[#101018] [writing-mode:vertical-rl]">#{place}</span>
@@ -103,16 +103,16 @@ function PlayerCard({
             src={hasPx ? pxPath! : mainAgent.imageUrl}
             alt={mainAgent.name}
             title={`Main: ${mainAgent.name}`}
-            className={hasPx ? "h-24 w-24 shrink-0 object-contain" : "h-14 w-14 shrink-0 object-cover object-top bg-ink border-[3px] border-line"}
+            className={hasPx ? "h-12 w-12 sm:h-24 sm:w-24 shrink-0 object-contain" : "h-12 w-12 sm:h-14 sm:w-14 shrink-0 object-cover object-top bg-ink border-[3px] border-line"}
             loading="lazy"
           />
         ) : (
-          <span className="h-14 w-14 shrink-0 bg-ink border-[3px] border-line flex items-center justify-center font-pixel text-xl text-zinc-400">
+          <span className="h-12 w-12 sm:h-14 sm:w-14 shrink-0 bg-ink border-[3px] border-line flex items-center justify-center font-pixel text-lg sm:text-xl text-zinc-400">
             {s.riotId.name.slice(0, 2).toUpperCase()}
           </span>
         )}
-        <div className="min-w-0 leading-tight text-left">
-          <p className="font-display text-[13px] sm:text-base leading-[1.6] break-words">
+        <div className="min-w-0 flex-1 leading-tight text-left">
+          <p className="font-display text-[12px] sm:text-base leading-[1.6] break-words">
             {s.riotId.label}{" "}
             <span className="flagtip relative inline-block align-middle" aria-label={REGION_NAMES[s.region.toLowerCase()] ?? s.region.toUpperCase()}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -122,10 +122,10 @@ function PlayerCard({
               </span>
             </span>
           </p>
-          <p className="font-pixel text-xl leading-tight text-zinc-400">
+          <p className="font-pixel text-base sm:text-xl leading-tight break-words text-zinc-400">
             {r?.iconUrl && (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={r.iconUrl} alt={r.tierName} className="mr-1.5 inline-block h-6 w-6 object-contain align-[-6px]" loading="lazy" />
+              <img src={r.iconUrl} alt={r.tierName} className="mr-1.5 inline-block h-5 w-5 sm:h-6 sm:w-6 object-contain align-[-4px] sm:align-[-6px]" loading="lazy" />
             )}
             {r ? `${r.tierName.toUpperCase()} · ${r.rr} RR · ` : "UNRANKED / UNKNOWN · "}
             LV {s.accountLevel}
@@ -135,33 +135,33 @@ function PlayerCard({
             )}
           </p>
         </div>
-        <div className="ml-auto flex shrink-0 items-center gap-4 sm:gap-6">
-          <div className="flex items-center gap-4">
+        <div className="ml-auto flex shrink-0 items-center gap-2.5 sm:gap-6">
+          <div className="flex items-center gap-2.5 sm:gap-4">
             {r?.peakTierName && (
               <div className="flex flex-col items-center" title={`Peak ${r.peakTierName}${r.peakSeasonShort ? ` (${r.peakSeasonShort})` : ""}${r.peakRr !== undefined ? ` · ${r.peakRr} RR` : ""}`}>
                 {r.peakIconUrl && (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={r.peakIconUrl} alt={r.peakTierName} className="h-12 w-12 object-contain" loading="lazy" />
+                  <img src={r.peakIconUrl} alt={r.peakTierName} className="h-8 w-8 sm:h-12 sm:w-12 object-contain" loading="lazy" />
                 )}
-                <p className="flex h-6 items-center font-pixel text-lg leading-none whitespace-nowrap text-zinc-100">{r.peakTierName.toUpperCase()}</p>
-                <p className="font-pixel text-sm leading-none text-zinc-500">PEAK</p>
+                <p className="hidden sm:flex h-6 items-center font-pixel text-lg leading-none whitespace-nowrap text-zinc-100">{r.peakTierName.toUpperCase()}</p>
+                <p className="font-pixel text-xs sm:text-sm leading-none text-zinc-500">PEAK</p>
               </div>
             )}
           </div>
           <div className="flex w-fit flex-col items-center text-center">
-            <div className="flex h-12 items-center">
-              <p className={`font-display text-2xl sm:text-3xl leading-none ${isWinner ? "text-pix" : "text-zinc-200"}`}>{player.score}</p>
+            <div className="flex h-10 sm:h-12 items-center">
+              <p className={`font-display text-lg sm:text-3xl leading-none ${isWinner ? "text-pix" : "text-zinc-200"}`}>{player.score}</p>
             </div>
-            <p className="flex h-6 items-center font-pixel text-lg leading-none text-zinc-500">{s.wins}W · {s.matches}G</p>
-            <p className="font-pixel text-sm leading-none text-zinc-500">SCORE</p>
+            <p className="flex h-6 items-center font-pixel text-sm sm:text-lg leading-none whitespace-nowrap text-zinc-500">{s.wins}W · {s.matches}G</p>
+            <p className="font-pixel text-xs sm:text-sm leading-none text-zinc-500">SCORE</p>
           </div>
-          <span aria-hidden className={`chev font-pixel text-3xl leading-none ${isWinner ? "text-pix" : "text-zinc-300"}`}>▸</span>
+          <span aria-hidden className={`chev font-pixel text-2xl sm:text-3xl leading-none ${isWinner ? "text-pix" : "text-zinc-300"}`}>▸</span>
         </div>
       </summary>
 
       <div className="border-t-[3px] border-line p-4 pt-3" style={showPlaceBadge ? { paddingLeft: 40 } : undefined}>
         <FormChips form={s.recentForm} streak={s.streak} />
-        <dl className="mt-4 space-y-1 text-left font-pixel text-xl text-zinc-400">
+        <dl className="mt-4 space-y-1 text-left font-pixel text-base sm:text-xl text-zinc-400">
           <div className="flex justify-between gap-2"><dt className="text-zinc-500">RECORD</dt><dd className="text-zinc-100">{s.wins}W – {s.losses}L · {fmt(s.winPct)}%</dd></div>
           <div className="flex justify-between"><dt className="text-zinc-500">DMG DIFF</dt><dd className="text-zinc-100">{signed(s.damageDiffPerRound)}/rnd</dd></div>
           <div className="flex justify-between"><dt className="text-zinc-500">K/D/A (TOT)</dt><dd className="text-zinc-100">{s.killsTotal} / {s.deathsTotal} / {s.assistsTotal}</dd></div>
