@@ -38,7 +38,14 @@ export interface ScoreboardPlayer {
 export interface MatchScoreboard {
   matchId: string;
   durationMs: number | null;
-  teams: { won: boolean; avgTierId: number | null; avgTierName: string | null; players: ScoreboardPlayer[] }[];
+  teams: {
+    won: boolean;
+    avgTierId: number | null;
+    avgTierName: string | null;
+    /** Crest for the team's average tier, enriched server-side. */
+    avgTierIconUrl?: string | null;
+    players: ScoreboardPlayer[];
+  }[];
 }
 
 export interface RankInfo {

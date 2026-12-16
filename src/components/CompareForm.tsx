@@ -54,7 +54,7 @@ export default function CompareForm() {
   }
 
   const inputCls =
-    "w-full bg-panel border border-line focus:border-valorant outline-none px-4 py-3.5 text-base placeholder:text-zinc-600 transition-colors";
+    "w-full bg-ink border-[3px] border-line focus:border-pix outline-none px-4 py-3 font-pixel text-xl sm:text-2xl placeholder:text-zinc-600 transition-colors";
 
   return (
     <form onSubmit={onSubmit} className="w-full max-w-xl space-y-5 text-left">
@@ -64,16 +64,16 @@ export default function CompareForm() {
         const isOpen = openIndex === i;
         return (
           <div key={i}>
-            <label htmlFor={`player-${i}`} className="font-display flex items-center justify-between text-xs tracking-[0.18em] text-valorant mb-2">
+            <label htmlFor={`player-${i}`} className="font-display flex items-center justify-between text-[10px] tracking-[0.18em] text-pix mb-2">
               <span>
                 PLAYER {i + 1}
-                {i > 0 && <span className="ml-2 text-[9px] tracking-[0.2em] text-zinc-600">OPTIONAL</span>}
+                {i > 0 && <span className="ml-2 font-pixel text-base tracking-[0.2em] text-zinc-500">OPTIONAL</span>}
               </span>
               {players.length > 1 && (
                 <button
                   type="button"
                   onClick={() => removePlayer(i)}
-                  className="text-zinc-500 hover:text-valorant text-sm leading-none px-1"
+                  className="text-zinc-500 hover:text-valorant font-pixel text-lg leading-none px-1"
                   aria-label={`Remove player ${i + 1}`}
                 >
                   ✕ REMOVE
@@ -103,7 +103,7 @@ export default function CompareForm() {
                 className={inputCls}
               />
               {isOpen && history.length > 0 && suggestions.length > 0 && (
-                <div className="absolute left-0 right-0 top-full z-30 mt-1 max-h-60 overflow-auto border border-line bg-panel shadow-2xl shadow-black/60">
+                <div className="px-menu absolute left-0 right-0 top-full z-30 mt-1 max-h-60 overflow-auto">
                   {suggestions.map((h) => (
                       <div key={h.label} className="flex items-center hover:bg-ink">
                         <button
@@ -116,11 +116,11 @@ export default function CompareForm() {
                             <img
                               src={h.image}
                               alt=""
-                              className="h-9 w-9 shrink-0 rounded object-cover bg-ink"
+                              className="h-9 w-9 shrink-0 object-cover bg-ink"
                               loading="lazy"
                             />
                           ) : (
-                            <span className="h-9 w-9 shrink-0 rounded bg-ink border border-line flex items-center justify-center text-[10px] font-bold text-zinc-400">
+                            <span className="h-9 w-9 shrink-0 bg-ink border border-line flex items-center justify-center font-pixel text-base text-zinc-400">
                               {h.label.slice(0, 2).toUpperCase()}
                             </span>
                           )}
@@ -143,7 +143,7 @@ export default function CompareForm() {
         );
       })}
 
-      {error && <p className="text-sm text-valorant font-semibold">{error}</p>}
+      {error && <p className="font-pixel text-xl text-valorant">{error}</p>}
 
       <div className="flex gap-2.5">
         <button
@@ -152,7 +152,7 @@ export default function CompareForm() {
           disabled={players.length >= MAX_PLAYERS}
           aria-label="Add another player"
           title="Add another player"
-          className="w-14 shrink-0 flex items-center justify-center border border-line bg-panel text-zinc-300 hover:border-valorant hover:text-white active:scale-[0.97] disabled:opacity-40 disabled:hover:border-line transition"
+          className="w-14 shrink-0 flex items-center justify-center border-[3px] border-line bg-panel text-xl text-zinc-300 shadow-[4px_4px_0_#101018] hover:border-pix hover:text-zinc-100 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none disabled:opacity-40 disabled:hover:border-line transition"
         >
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" className="h-6 w-6">
             <path d="M12 5v14M5 12h14" />
@@ -160,13 +160,13 @@ export default function CompareForm() {
         </button>
         <button
           type="submit"
-          className="flex-1 bg-valorant hover:bg-red-500 active:scale-[0.99] transition text-white font-display text-xl tracking-wide py-4"
+          className="flex-1 min-w-0 bg-valorant hover:bg-red-500 active:translate-x-[2px] active:translate-y-[2px] transition text-white font-display text-[11px] sm:text-base tracking-wide py-4 px-2 shadow-[4px_4px_0_#101018] active:shadow-none"
         >
           EXPOSE THE FRAUDS
         </button>
       </div>
-      <p className="font-display text-center text-xs tracking-[0.3em] text-zinc-600">
-        NO LOGIN. NO EXCUSES. JUST STATS.
+      <p className="font-pixel text-center text-lg leading-none text-zinc-500">
+        NO LOGIN. JUST STATS.
       </p>
     </form>
   );

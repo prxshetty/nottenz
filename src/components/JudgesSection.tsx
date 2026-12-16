@@ -100,46 +100,46 @@ export default function JudgesSection({ payload }: { payload: JudgePayload }) {
   return (
     <section ref={sectionRef}>
       <div className="flex items-baseline justify-between gap-4">
-        <h2 className="font-display text-2xl sm:text-3xl">
-          AI JUDGES<span className="text-valorant">.</span>
+        <h2 className="font-display text-base sm:text-xl leading-[1.6]">
+          AI JUDGES<span className="text-pix">.</span>
         </h2>
         {consensus && (
-          <span className="text-xs font-bold tracking-widest text-valorant text-right">{consensus.toUpperCase()}</span>
+          <span className="font-pixel text-xl tracking-widest text-pix text-right">{consensus.toUpperCase()}</span>
         )}
       </div>
-      <p className="text-zinc-500 text-sm mt-1">
-        Three independent verdicts. They don&apos;t confer. Bias is their problem, not ours.
+      <p className="mt-1 font-pixel text-xl leading-tight text-zinc-400">
+        Three independent verdicts. They don&apos;t confer.
       </p>
 
       <div className="grid gap-4 mt-5 md:grid-cols-3">
         {JUDGES.map((judge) => {
           const st = states[judge.id];
           return (
-            <article key={judge.id} className="border border-line bg-panel p-5">
-              <h3 className="font-display text-lg leading-tight">{judge.name}</h3>
-              <p className="text-[11px] text-zinc-500 mt-0.5">{judge.blurb}</p>
+            <article key={judge.id} className="px-card p-5">
+              <h3 className="font-display text-xs leading-[1.6]">{judge.name}</h3>
+              <p className="font-pixel text-lg text-zinc-500 mt-0.5">{judge.blurb}</p>
 
               {st.status === "waiting" && (
                 <div className="mt-2 flex flex-col items-center gap-1.5 py-3 text-center">
                   <div className="sprite-loader-xs" aria-hidden />
-                  <p className="text-sm text-zinc-500">Deliberating…</p>
+                  <p className="font-pixel text-xl leading-none text-zinc-500">Deliberating…</p>
                 </div>
               )}
               {st.status === "error" && (
-                <p className="mt-4 text-sm text-zinc-500">
-                  <span className="text-valorant font-bold">✕</span> {st.error}. The numbers above don&apos;t care.
+                <p className="mt-4 font-pixel text-xl leading-tight text-zinc-400">
+                  <span className="text-valorant">✕</span> {st.error}. The numbers above don&apos;t care.
                 </p>
               )}
               {st.status === "done" && (
                 <div className="mt-4">
                   {st.result.winner && (
-                    <p className="inline-block bg-valorant text-white text-[11px] font-bold tracking-widest px-2.5 py-1 mb-3">
+                    <p className="inline-block bg-pix text-[#101018] font-pixel text-lg tracking-widest px-2.5 py-0.5 mb-3">
                       PICK: {st.result.winner.toUpperCase()}
                     </p>
                   )}
-                  {st.result.title && <p className="font-bold text-sm mb-1.5">{st.result.title}</p>}
-                  <p className="text-sm leading-relaxed whitespace-pre-line">{st.result.text}</p>
-                  <p className="mt-3 text-[10px] tracking-widest text-zinc-600">
+                  {st.result.title && <p className="font-pixel text-2xl leading-tight mb-1.5">{st.result.title}</p>}
+                  <p className="font-pixel text-xl leading-snug whitespace-pre-line text-zinc-200">{st.result.text}</p>
+                  <p className="mt-3 font-pixel text-base tracking-widest text-zinc-500">
                     {(st.result.ms / 1000).toFixed(1)}S{st.result.cached ? " · CACHED" : ""}
                   </p>
                 </div>

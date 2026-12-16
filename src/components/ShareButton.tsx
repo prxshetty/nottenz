@@ -18,7 +18,7 @@ export default function ShareButton() {
   return (
     <button
       onClick={copy}
-      className="text-sm font-bold tracking-[0.2em] text-zinc-400 hover:text-white underline underline-offset-4 decoration-zinc-700 hover:decoration-valorant transition-colors"
+      className="font-pixel text-xl tracking-[0.2em] text-zinc-300 hover:text-zinc-100 underline underline-offset-4 decoration-zinc-700 hover:decoration-pix transition-colors"
     >
       {copied ? "link copied ✓" : "share"}
     </button>

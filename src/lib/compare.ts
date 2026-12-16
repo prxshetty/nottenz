@@ -83,6 +83,8 @@ export const comparePlayers = cache(
         for (const team of g.scoreboard.teams) {
           team.avgTierName =
             team.avgTierId != null ? (rankIcons.get(team.avgTierId)?.name ?? null) : null;
+          team.avgTierIconUrl =
+            team.avgTierId != null ? (rankIcons.get(team.avgTierId)?.small ?? null) : null;
           for (const sp of team.players) {
             const img = resolveAgentImage(agentImages, sp.agentUuid, sp.agentName);
             sp.agentImageUrl = img?.icon ?? img?.portrait ?? null;

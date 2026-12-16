@@ -1,9 +1,11 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
+import MenuSelect from "@/components/MenuSelect";
 import type { WindowKey } from "@/lib/types";
 
-/** Post-submit window filter living in the result header. */
+/** Sample-window filter (This Act / Last 20 / Last 50) for the whole
+ *  comparison. Lives on the Overview tab; defaults to This Act. */
 export default function WindowSelect({ value, baseParams }: { value: WindowKey; baseParams: string }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -15,15 +17,16 @@ export default function WindowSelect({ value, baseParams }: { value: WindowKey; 
   }
 
   return (
-    <select
-      aria-label="Comparison window"
+    <MenuSelect
+      ariaLabel="Comparison window"
       value={value}
-      onChange={(e) => onChange(e.target.value as WindowKey)}
-      className="cursor-pointer bg-panel border border-line px-2.5 py-1.5 text-[11px] sm:text-xs font-bold tracking-wider outline-none focus:border-valorant transition-colors"
-    >
-      <option value="act">THIS ACT</option>
-      <option value="20">LAST 20</option>
-      <option value="50">LAST 50</option>
-    </select>
+      onChange={(v) => onChange(v as WindowKey)}
+      wrapperClassName="w-44 shrink-0"
+      options={[
+        { value: "act", label: "THIS ACT" },
+        { value: "20", label: "LAST 20" },
+        { value: "50", label: "LAST 50" },
+      ]}
+    />
   );
 }

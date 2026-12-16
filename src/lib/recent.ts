@@ -114,6 +114,7 @@ export function indexScoreboards(raw: unknown): Map<string, MatchScoreboard> {
         won: wonByTeam.get(teamId) ?? false,
         avgTierId: tiers.length ? Math.round(tiers.reduce((a, b) => a + b, 0) / tiers.length) : null,
         avgTierName: null as string | null,
+        avgTierIconUrl: null as string | null,
         players: ps.sort((a, b) => b.combatScore - a.combatScore),
       };
     });

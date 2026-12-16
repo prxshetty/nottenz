@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
-import { Anton, Inter } from "next/font/google";
+import { Inter, Press_Start_2P, VT323 } from "next/font/google";
 import "./globals.css";
 
-const anton = Anton({ weight: "400", subsets: ["latin"], variable: "--font-anton" });
+const pressStart = Press_Start_2P({ weight: "400", subsets: ["latin"], variable: "--font-press" });
+const vt323 = VT323({ weight: "400", subsets: ["latin"], variable: "--font-vt323" });
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 
 export const metadata: Metadata = {
@@ -12,7 +13,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${anton.variable} ${inter.variable}`}>
+    <html lang="en" className={`${pressStart.variable} ${vt323.variable} ${inter.variable}`}>
       <body className="min-h-screen bg-ink text-zinc-100 antialiased">{children}</body>
     </html>
   );
