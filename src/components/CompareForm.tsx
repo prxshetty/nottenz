@@ -84,13 +84,13 @@ export default function CompareForm({
             <div key={i} className={compact ? "min-w-[140px] flex-1" : ""}>
               {!compact && (
                 <label htmlFor={`player-${i}`} className="font-display flex items-center justify-between text-[10px] tracking-[0.18em] text-pix mb-2">
-                  <span>PLAYER {i + 1}</span>
+                  <span>AGENT {i + 1}</span>
                   {players.length > 1 && (
                     <button
                       type="button"
                       onClick={() => removePlayer(i)}
                       className="text-zinc-500 hover:text-valorant font-pixel text-lg leading-none px-1"
-                      aria-label={`Remove player ${i + 1}`}
+                      aria-label={`Remove agent ${i + 1}`}
                     >
                       ✕
                     </button>
@@ -126,7 +126,7 @@ export default function CompareForm({
                       type="button"
                       onClick={() => removePlayer(i)}
                       className="ml-1 shrink-0 h-[42px] px-2 border-[2px] border-line bg-panel text-zinc-500 hover:text-valorant hover:border-pix font-pixel text-base"
-                      aria-label={`Remove player ${i + 1}`}
+                      aria-label={`Remove agent ${i + 1}`}
                     >
                       ✕
                     </button>
@@ -178,8 +178,8 @@ export default function CompareForm({
             type="button"
             onClick={addPlayer}
             disabled={players.length >= MAX_PLAYERS}
-            aria-label="Add another player"
-            title="Add another player"
+            aria-label="Add another agent"
+            title="Add another agent"
             className={compact
               ? "h-[42px] w-[42px] shrink-0 flex items-center justify-center border-[2px] border-line bg-panel text-zinc-300 shadow-[3px_3px_0_var(--shadow-px)] hover:border-pix hover:text-zinc-100 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none disabled:opacity-40 transition"
               : "w-14 shrink-0 flex items-center justify-center border-[3px] border-line bg-panel text-xl text-zinc-300 shadow-[4px_4px_0_var(--shadow-px)] hover:border-pix hover:text-zinc-100 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none disabled:opacity-40 disabled:hover:border-line transition"}

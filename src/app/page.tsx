@@ -19,12 +19,13 @@ export default function HomePage() {
         }}
       />
       <section className="relative flex-1 flex flex-col items-center justify-center px-6 py-16 text-center">
-        <div className="relative z-10 flex w-full max-w-xl flex-col items-center">
-          <h1 className="w-full font-display leading-[1.5] text-[16px] sm:text-4xl md:text-5xl mb-10">
-            THINK YOU&apos;RE HIM?
-            <br />
-            <span className="text-pix">PROVE IT.</span>
+        <div className="relative z-10 flex w-full max-w-2xl flex-col items-center">
+          <h1 className="font-display leading-[1.2] text-[18px] sm:text-4xl md:text-5xl mb-3 whitespace-nowrap">
+            VALORANT <span className="text-pix">STATS</span>
           </h1>
+          <p className="font-pixel text-lg sm:text-xl tracking-[0.18em] text-zinc-400 mb-10">
+            Compare players, side by side.
+          </p>
           <CompareForm />
         </div>
       </section>
