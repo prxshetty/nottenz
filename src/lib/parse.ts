@@ -1,4 +1,4 @@
-import type { RiotId, WindowKey } from "./types";
+import type { RiotId } from "./types";
 
 /**
  * Accepts a tracker.gg profile URL, a bare "Name#TAG", or "Name%23TAG".
@@ -40,21 +40,15 @@ function safeDecode(s: string): string {
 export const MAX_PLAYERS = 5;
 
 /**
- * Resolve the player list from result-page query params.
- * Supports the modern repeated `p=` params and the legacy `a=`/`b=` pair.
+ * Resolve the player list from result-page query params (repeated `p=`).
  * Invalid entries are dropped; the list is capped at MAX_PLAYERS.
  */
 export function parsePlayers(params: {
   p?: string | string[];
-  a?: string | string[];
-  b?: string | string[];
 }): RiotId[] {
   const raw: string[] = [];
   if (params.p !== undefined) {
     raw.push(...(Array.isArray(params.p) ? params.p : [params.p]));
-  } else {
-    if (params.a !== undefined) raw.push(...(Array.isArray(params.a) ? params.a : [params.a]));
-    if (params.b !== undefined) raw.push(...(Array.isArray(params.b) ? params.b : [params.b]));
   }
   const parsed: RiotId[] = [];
   for (const r of raw) {
@@ -65,13 +59,9 @@ export function parsePlayers(params: {
   return parsed;
 }
 
-export function parseWindow(raw: string | string[] | undefined): WindowKey {
+/** Selected act season id, or "latest" (newest act). */
+export function parseAct(raw: string | string[] | undefined): string {
   const v = Array.isArray(raw) ? raw[0] : raw;
-  return v === "20" || v === "50" ? v : "act";
-}
-
-export function windowLabel(w: WindowKey): string {
-  if (w === "20") return "Last 20 matches";
-  if (w === "50") return "Last 50 matches";
-  return "This Act";
+  const trimmed = typeof v === "string" ? v.trim() : "";
+  return trimmed || "latest";
 }

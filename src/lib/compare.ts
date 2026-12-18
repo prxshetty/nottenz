@@ -2,30 +2,32 @@ import { cache } from "react";
 import { getAgentImages, resolveAgentImage } from "./agents";
 import { summarizeByAgent } from "./agentCompare";
 import { aggregateMatches, InsufficientMatchesError } from "./aggregate";
-import { getAccount, getRank, getStoredMatches, getV4Enrichment, HenrikError } from "./henrik";
+import { getAccount, getMmrHistory, getRank, getStoredMatches, getV4Enrichment, HenrikError } from "./henrik";
 import { getMapImages, resolveMapImage } from "./maps";
 import { getRankIcons } from "./ranks";
 import { scorePlayer } from "./score";
-import type { Comparison, PlayerWindowStats, RiotId, WindowKey } from "./types";
+import type { Comparison, PlayerWindowStats, RiotId } from "./types";
 
 export { HenrikError, InsufficientMatchesError };
 
-async function loadPlayer(id: RiotId, window: WindowKey, includePerf: boolean): Promise<PlayerWindowStats> {
+async function loadPlayer(id: RiotId, act: string, includePerf: boolean): Promise<PlayerWindowStats> {
   try {
     const account = await getAccount(id);
-    const [rank, storedAll, enrichment] = await Promise.all([
+    const [rank, storedAll, enrichment, mmrHistory] = await Promise.all([
       getRank(account.region, id),
       getStoredMatches(account.region, id),
       includePerf
         ? getV4Enrichment(account.region, id, account.puuid)
         : Promise.resolve({ perf: new Map(), boards: new Map() }),
+      getMmrHistory(account.region, id),
     ]);
     const competitive = storedAll.filter((m) => (m.meta.mode ?? "").toLowerCase() === "competitive");
-    const stats = aggregateMatches(id, account.region, account.accountLevel, rank, competitive, window, {
+    const stats = aggregateMatches(id, account.region, account.accountLevel, rank, competitive, act, {
       cardUrl: account.cardWideUrl,
       cardSmallUrl: account.cardSmallUrl,
       perfMap: enrichment.perf,
       boardMap: enrichment.boards,
+      rrMap: new Map(mmrHistory.map((e) => [e.matchId, { rrChange: e.rrChange, rrAfter: e.rrAfter }])),
       recentPool: storedAll,
     });
     return { ...stats, agentSummaries: summarizeByAgent(storedAll) };
@@ -42,11 +44,11 @@ async function loadPlayer(id: RiotId, window: WindowKey, includePerf: boolean): 
 
 /** Server-side only (uses the Henrik API key). Cached per request + Next fetch cache. */
 export const comparePlayers = cache(
-  async (ids: RiotId[], window: WindowKey): Promise<Comparison> => {
+  async (ids: RiotId[], act: string): Promise<Comparison> => {
     // v4 perf detail costs ~10 rate units/player — only fetch it for small comparisons.
     const includePerf = ids.length <= 3;
     const [loaded, agentImages, rankIcons, mapImages] = await Promise.all([
-      Promise.all(ids.map((id) => loadPlayer(id, window, includePerf))),
+      Promise.all(ids.map((id) => loadPlayer(id, act, includePerf))),
       getAgentImages(),
       getRankIcons(),
       getMapImages(),

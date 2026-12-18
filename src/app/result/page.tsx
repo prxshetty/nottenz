@@ -1,6 +1,8 @@
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import Link from "next/link";
+import { Suspense } from "react";
+import CompareForm from "@/components/CompareForm";
 import ComparisonGraph from "@/components/ComparisonGraph";
 import Footer from "@/components/Footer";
 import HistoryRecorder from "@/components/HistoryRecorder";
@@ -8,13 +10,12 @@ import JudgesSection from "@/components/JudgesSection";
 import RecentGamesTab from "@/components/RecentGamesTab";
 import ResultTabs from "@/components/ResultTabs";
 import ShareButton from "@/components/ShareButton";
-import WindowSelect from "@/components/WindowSelect";
 import OverviewGate from "@/components/OverviewGate";
 import ThemeToggle from "@/components/ThemeToggle";
 import { comparePlayers, HenrikError, InsufficientMatchesError } from "@/lib/compare";
 import { PLAYER_COLORS } from "@/lib/colors";
 import { agentPxUrl } from "@/lib/agentPx";
-import { MAX_PLAYERS, parsePlayers, parseWindow } from "@/lib/parse";
+import { MAX_PLAYERS, parseAct, parsePlayers } from "@/lib/parse";
 import type { ScoredPlayer } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -28,7 +29,7 @@ function signed(n: number, digits = 1): string {
 
 function errorMessage(e: unknown): string {
   if (e instanceof InsufficientMatchesError) {
-    return `Not enough stored matches to judge fairly (found ${e.have}, need at least ${e.needed}). Try "Last 50" — or one of these players needs to be fetched once first.`;
+    return `Not enough stored matches in this act to judge fairly (found ${e.have}, need at least ${e.needed}). Try a different act, or one of these players needs to be fetched once first.`;
   }
   if (e instanceof HenrikError) return e.message;
   return "Something went wrong fetching those profiles. Try again in a moment.";
@@ -51,7 +52,7 @@ function FormChips({ form, streak }: { form: boolean[]; streak: ScoredPlayer["st
         <span className="font-pixel text-base sm:text-lg leading-none text-zinc-500">RECENT FORM</span>
         {streak && (
           <span className="font-pixel text-base sm:text-lg leading-none text-zinc-400">
-            STREAK <span className={streak.type === "W" ? "text-[#35f2a6]" : "text-valorant"}>{streak.count}{streak.type}</span>
+            STREAK <span className={streak.type === "W" ? "text-[#82dfae]" : "text-valorant"}>{streak.count}{streak.type}</span>
           </span>
         )}
       </div>
@@ -69,6 +70,26 @@ function FormChips({ form, streak }: { form: boolean[]; streak: ScoredPlayer["st
   );
 }
 
+
+function ResultSkeleton() {
+  return (
+    <div className="max-w-6xl mx-auto px-6 pb-16 animate-pulse" aria-busy="true" aria-label="Loading results">
+      <div className="mt-3 h-10 border-b-[3px] border-line" />
+      <div className="mt-8 space-y-4">
+        {[0, 1].map((i) => (
+          <div key={i} className="px-card h-28" />
+        ))}
+      </div>
+      <div className="mt-8 h-6 w-40 bg-line/40" />
+      <div className="mt-4 space-y-2">
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} className="h-14 border-[3px] border-line bg-panel/40" />
+        ))}
+      </div>
+      <p className="mt-8 text-center font-pixel text-xl tracking-[0.2em] text-zinc-500">FETCHING THE RECEIPTS…</p>
+    </div>
+  );
+}
 function PlayerCard({
   player,
   place,
@@ -111,8 +132,8 @@ function PlayerCard({
             {s.riotId.name.slice(0, 2).toUpperCase()}
           </span>
         )}
-        <div className="min-w-0 flex-1 leading-tight text-left">
-          <p className="font-display text-[12px] sm:text-base leading-[1.6] break-words">
+        <div className="min-w-0 flex-1 leading-tight text-left sm:flex sm:flex-col sm:justify-end sm:self-stretch sm:gap-1.5 sm:py-1">
+          <p className="font-display text-[12px] sm:text-2xl leading-[1.6] sm:leading-[1.3] break-words">
             {s.riotId.label}{" "}
             <span className="flagtip relative inline-block align-middle" aria-label={REGION_NAMES[s.region.toLowerCase()] ?? s.region.toUpperCase()}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -230,38 +251,26 @@ function PlayerCard({
     </details>
   );
 }
-export default async function ResultPage({
-  searchParams,
+
+async function ResultContent({
+  ids,
+  act,
 }: {
-  searchParams: Promise<{ p?: string | string[]; a?: string | string[]; b?: string | string[]; window?: string | string[] }>;
+  ids: ReturnType<typeof parsePlayers>;
+  act: ReturnType<typeof parseAct>;
 }) {
-  const sp = await searchParams;
-  const windowKey = parseWindow(sp.window);
-  const ids = parsePlayers(sp);
-
-  if (ids.length < 1) {
-    return (
-      <main className="min-h-screen flex flex-col items-center justify-center px-6 text-center">
-        <p className="font-display text-xl sm:text-3xl leading-[1.6]">THOSE AREN&apos;T VALID PLAYERS.</p>
-        <p className="mt-4 text-zinc-400 max-w-md">
-          Paste a tracker.gg profile URL or a Riot ID like <span className="text-zinc-100 font-semibold">Name#TAG</span> for at least one player (max {MAX_PLAYERS}).
-        </p>
-        <Link href="/" className="mt-8 px-card hover:border-pix px-5 py-3 font-pixel text-xl tracking-widest">← BACK TO THE EGO CHECK</Link>
-      </main>
-    );
-  }
-
   let comparison;
   try {
-    comparison = await comparePlayers(ids, windowKey);
+    comparison = await comparePlayers(ids, act);
   } catch (e) {
     return (
-      <main className="min-h-screen flex flex-col items-center justify-center px-6 text-center">
-        <p className="font-display text-xl sm:text-3xl leading-[1.6]">COMPARISON DENIED<span className="text-valorant">.</span></p>
-        <p className="mt-4 text-zinc-400 max-w-lg">{errorMessage(e)}</p>
-        <p className="mt-2 text-zinc-600 text-sm">Tried: {ids.map((i) => i.label).join(" vs ")}</p>
-        <Link href="/" className="mt-8 px-card hover:border-pix px-5 py-3 font-pixel text-xl tracking-widest">← TRY AGAIN</Link>
-      </main>
+      <div className="max-w-6xl mx-auto px-6 pb-16">
+        <div className="py-16 text-center">
+          <p className="font-display text-xl sm:text-3xl leading-[1.6]">COMPARISON DENIED<span className="text-valorant">.</span></p>
+          <p className="mt-4 text-zinc-400 max-w-lg mx-auto">{errorMessage(e)}</p>
+          <p className="mt-2 text-zinc-600 text-sm">Tried: {ids.map((i) => i.label).join(" vs ")}</p>
+        </div>
+      </div>
     );
   }
 
@@ -285,22 +294,21 @@ export default async function ResultPage({
     .map(([id, v]) => ({ id, short: v.short, lastPlayed: v.lastPlayed }))
     .sort((a, b) => b.lastPlayed.localeCompare(a.lastPlayed))
     .map(({ id, short }) => ({ id, short }));
+  const selectedActId = top.stats.actSeasonId;
+  const baseParams = (() => {
+    const params = new URLSearchParams();
+    for (const id of ids) params.append("p", id.label);
+    return params.toString();
+  })();
 
   return (
-    <main className="min-h-screen">
+    <>
       <HistoryRecorder
         players={players.map((p) => ({
           label: p.stats.riotId.label,
           image: p.stats.cardSmallUrl ?? p.stats.cardUrl,
         }))}
       />
-      <header className="px-6 py-5 max-w-6xl w-full mx-auto flex items-center justify-between">
-        <Link href="/" className="font-display text-sm sm:text-base tracking-wide">
-          NOTTENZ<span className="text-valorant">.</span>
-        </Link>
-        <ThemeToggle />
-      </header>
-
       <div className="max-w-6xl mx-auto px-6 pb-16">
         <ResultTabs
           tabs={[
@@ -309,14 +317,15 @@ export default async function ResultPage({
               label: "OVERVIEW",
               content: (
                 <OverviewGate
-                  defaultChartVisible={players.length === 1}
+                  defaultChartVisible={false}
                   chart={<ComparisonGraph players={players} />}
                   matches={
                     <div className="mt-8">
-                      <p className="font-display text-sm mb-3">MATCHES</p>
                       <RecentGamesTab
                         pxAgents={pxAgents}
                         seasonOptions={matchSeasons}
+                        selectedActId={selectedActId}
+                        baseParams={baseParams}
                         agentSummaries={players.map((p) => p.stats.agentSummaries)}
                         players={players.map((p, i) => ({
                           label: p.stats.riotId.label,
@@ -328,18 +337,6 @@ export default async function ResultPage({
                     </div>
                   }
                 >
-                  {/* Sample window lives on Overview (defaults to This Act). */}
-                  <div className="mb-4 flex items-center justify-end gap-3">
-                    <span className="font-pixel text-lg leading-none text-zinc-500">SAMPLE</span>
-                    <WindowSelect
-                      value={windowKey}
-                      baseParams={(() => {
-                        const params = new URLSearchParams();
-                        for (const id of ids) params.append("p", id.label);
-                        return params.toString();
-                      })()}
-                    />
-                  </div>
                   {/* Profile rows: identity left, score summary right, chevron expands stats. */}
                   <div className="space-y-4">
                     {players.map((p, i) => (
@@ -348,7 +345,7 @@ export default async function ResultPage({
                         player={p}
                         place={i + 1}
                         colorHex={PLAYER_COLORS[i % PLAYER_COLORS.length]}
-                        defaultOpen={players.length === 1}
+                        defaultOpen={false}
                         showPlaceBadge={players.length > 1}
                       />
                     ))}
@@ -362,7 +359,7 @@ export default async function ResultPage({
               content: (
                 <JudgesSection
                   payload={{
-                    windowLabel: top.stats.windowLabel,
+                    windowLabel: top.stats.actLabel,
                     players: players.map((p) => ({
                       label: p.stats.riotId.label,
                       score: p.score,
@@ -388,21 +385,58 @@ export default async function ResultPage({
           ]}
         />
         <p className="mt-3 text-center font-pixel text-lg tracking-[0.2em] text-zinc-500">
-          SAMPLE: {players.map((p) => `${p.stats.riotId.label} ${p.stats.matches}`).join(" · ")} MATCHES
+          ACT {top.stats.actLabel.toUpperCase()} · {players.map((p) => `${p.stats.riotId.label} ${p.stats.matches}`).join(" · ")} MATCHES
         </p>
 
         <div className="mt-10 flex items-center gap-4 justify-center">
           <ShareButton />
-          <span className="text-zinc-700">·</span>
-          <Link
-            href="/"
-            className="font-pixel text-xl tracking-[0.2em] text-zinc-300 hover:text-zinc-100 underline underline-offset-4 decoration-zinc-700 hover:decoration-pix transition-colors"
-          >
-            rematch
-          </Link>
         </div>
       </div>
       <Footer />
+    </>
+  );
+}
+
+export default async function ResultPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ p?: string | string[]; act?: string | string[] }>;
+}) {
+  const sp = await searchParams;
+  const act = parseAct(sp.act);
+  const ids = parsePlayers(sp);
+  const initialPlayers = ids.length > 0
+    ? ids.map((id) => id.label)
+    : (Array.isArray(sp.p) ? sp.p : sp.p ? [sp.p] : [""]);
+
+  return (
+    <main className="min-h-screen">
+      <header className="px-6 py-3 max-w-[1500px] w-full mx-auto">
+        <div className="flex flex-wrap items-center gap-3 md:flex-nowrap md:gap-4">
+          <Link href="/" className="font-display text-sm sm:text-base tracking-wide shrink-0">
+            NOTTENZ<span className="text-valorant">.</span>
+          </Link>
+          <div className="order-3 w-full md:order-none md:flex-1 md:min-w-0">
+            <CompareForm key={initialPlayers.join("|")} initialPlayers={initialPlayers} variant="bar" />
+          </div>
+          <div className="ml-auto md:ml-0 shrink-0">
+            <ThemeToggle />
+          </div>
+        </div>
+      </header>
+
+      {ids.length < 1 ? (
+        <div className="max-w-6xl mx-auto px-6 pb-16 py-10 text-center">
+          <p className="font-display text-xl sm:text-3xl leading-[1.6]">NO PLAYER ENTERED<span className="text-valorant">.</span></p>
+          <p className="mt-4 text-zinc-400 max-w-md mx-auto">
+            Enter a Riot ID like <span className="text-zinc-100 font-semibold">Name#TAG</span> to see stats.
+          </p>
+        </div>
+      ) : (
+        <Suspense key={ids.map((i) => i.label).join("|") + ":" + act} fallback={<ResultSkeleton />}>
+          <ResultContent ids={ids} act={act} />
+        </Suspense>
+      )}
     </main>
   );
 }

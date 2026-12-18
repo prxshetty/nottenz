@@ -16,7 +16,7 @@ export default function ResultTabs({ tabs }: { tabs: ResultTab[] }) {
       isActive ? "border-pix text-zinc-100" : "border-transparent text-zinc-500 hover:text-zinc-200"
     }`;
   return (
-    <div className="mt-10">
+    <div className="mt-3">
       <div className="flex border-b-[3px] border-line" role="tablist" aria-label="Result views">
         {tabs.map((t) => (
           <button

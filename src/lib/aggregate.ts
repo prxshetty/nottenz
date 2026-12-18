@@ -5,10 +5,8 @@ import type {
   MapLine,
   PlayerWindowStats,
   RiotId,
-  WindowKey,
 } from "./types";
 import { summarizeRecentGames } from "./recent";
-import { windowLabel } from "./parse";
 
 export class InsufficientMatchesError extends Error {
   constructor(public needed: number, public have: number) {
@@ -18,18 +16,22 @@ export class InsufficientMatchesError extends Error {
 }
 
 /**
- * Pick the match slice for a window. Stored matches are assumed sorted
- * newest-first (getStoredMatches guarantees this).
+ * Pick the match slice for an act. Stored matches are assumed sorted
+ * newest-first (getStoredMatches guarantees this). "latest" selects the
+ * season of the most recent match.
  */
-export function selectWindow(matches: StoredMatch[], window: WindowKey): { slice: StoredMatch[]; seasonShort?: string } {
-  if (matches.length === 0) return { slice: [] };
-  if (window === "act") {
-    const seasonId = matches[0].meta.season.id;
-    const slice = matches.filter((m) => m.meta.season.id === seasonId);
-    return { slice, seasonShort: matches[0].meta.season.short };
-  }
-  const n = window === "20" ? 20 : 50;
-  return { slice: matches.slice(0, n) };
+export function selectAct(
+  matches: StoredMatch[],
+  act: string,
+): { slice: StoredMatch[]; seasonId: string; seasonShort: string } {
+  if (matches.length === 0) return { slice: [], seasonId: "", seasonShort: "" };
+  const seasonId = !act || act === "latest" ? matches[0].meta.season.id : act;
+  const slice = matches.filter((m) => m.meta.season.id === seasonId);
+  const seasonShort =
+    slice[0]?.meta.season.short ??
+    matches.find((m) => m.meta.season.id === seasonId)?.meta.season.short ??
+    seasonId;
+  return { slice, seasonId, seasonShort };
 }
 
 export interface AggregateExtras {
@@ -37,6 +39,8 @@ export interface AggregateExtras {
   cardSmallUrl?: string | null;
   perfMap?: Map<string, import("./recent").PerfInfo>;
   boardMap?: Map<string, import("./types").MatchScoreboard>;
+  /** Per-match RR changes (match id -> delta + RR after), from MMR history. */
+  rrMap?: Map<string, { rrChange: number; rrAfter: number }>;
   /** Recent-games pool override (all modes); defaults to the aggregate input. */
   recentPool?: import("./henrik").StoredMatch[];
 }
@@ -52,10 +56,10 @@ export function aggregateMatches(
   accountLevel: number,
   rank: PlayerWindowStats["rank"],
   matches: StoredMatch[],
-  window: WindowKey,
+  act: string,
   extras: AggregateExtras = {},
 ): PlayerWindowStats {
-  const { slice, seasonShort } = selectWindow(matches, window);
+  const { slice, seasonId, seasonShort } = selectAct(matches, act);
   const minNeeded = 5;
   if (slice.length < minNeeded) {
     throw new InsufficientMatchesError(minNeeded, slice.length);
@@ -174,7 +178,8 @@ export function aggregateMatches(
     region,
     accountLevel,
     rank,
-    windowLabel: windowLabel(window),
+    actSeasonId: seasonId,
+    actLabel: seasonShort,
     matches: slice.length,
     wins,
     losses: slice.length - wins,
@@ -203,7 +208,7 @@ export function aggregateMatches(
     agents,
     maps,
     bestGame,
-    recentGames: summarizeRecentGames(extras.recentPool ?? matches, 30, extras.perfMap, extras.boardMap),
+    recentGames: summarizeRecentGames(extras.recentPool ?? matches, 30, extras.perfMap, extras.boardMap, extras.rrMap),
     agentSummaries: [],
   };
 }

@@ -189,6 +189,42 @@ export async function getStoredMatches(region: string, id: RiotId, mode?: string
   return arr.filter(isStoredMatch).sort((a, b) => b.meta.started_at.localeCompare(a.meta.started_at));
 }
 
+export interface MmrHistoryEntry {
+  matchId: string;
+  /** RR delta for the match (can be negative). */
+  rrChange: number;
+  /** RR in tier after the match. */
+  rrAfter: number;
+}
+
+/**
+ * Per-match RR changes for the player's latest competitive games
+ * (v1/mmr-history, last ~20). Best-effort: failures yield an empty list so
+ * the comparison never breaks over it.
+ */
+export async function getMmrHistory(region: string, id: RiotId): Promise<MmrHistoryEntry[]> {
+  try {
+    const data = await henrikFetch(
+      `/valorant/v1/mmr-history/${encodeURIComponent(region)}/${encodeURIComponent(id.name)}/${encodeURIComponent(id.tag)}`,
+      300,
+    );
+    const arr = (data as { data?: unknown })?.data;
+    if (!Array.isArray(arr)) return [];
+    const out: MmrHistoryEntry[] = [];
+    for (const e of arr) {
+      const cur = e as Record<string, any>;
+      if (typeof cur?.match_id !== "string") continue;
+      const change = num(cur.mmr_change_to_last_game);
+      const after = num(cur.ranking_in_tier);
+      if (change === undefined && after === undefined) continue;
+      out.push({ matchId: cur.match_id, rrChange: change ?? 0, rrAfter: after ?? 0 });
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
 /**
  * Per-match performance evaluation (Riot, via Henrik v4) for the player's
  * latest competitive matches. Best-effort: any failure yields an empty map

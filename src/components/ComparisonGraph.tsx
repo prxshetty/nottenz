@@ -20,9 +20,10 @@ const METRICS: { label: string; get: (p: ScoredPlayer) => number; max: number; f
  *  Signed metrics (DMG DIFF) render as bars from a center line. */
 export default function ComparisonGraph({ players }: { players: ScoredPlayer[] }) {
   const [isolated, setIsolated] = useState<ReadonlySet<number>>(new Set());
+  const solo = players.length === 1;
   const maxOf = (get: (p: ScoredPlayer) => number) => Math.max(...players.map(get), 0.0001);
   const opacityFor = (i: number, isBest: boolean) =>
-    isolated.size === 0 ? (isBest ? 1 : 0.45) : isolated.has(i) ? 1 : 0.08;
+    solo || isolated.size === 0 ? (isBest ? 1 : 0.45) : isolated.has(i) ? 1 : 0.08;
   const toggle = (i: number) =>
     setIsolated((prev) => {
       const next = new Set(prev);
@@ -32,18 +33,20 @@ export default function ComparisonGraph({ players }: { players: ScoredPlayer[] }
     });
   return (
     <section className="px-card p-4 sm:p-5">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <p className="font-display text-sm">COMPARE</p>
-        <PlayerSelect
-          players={players.map((p, i) => ({
-            label: p.stats.riotId.label,
-            color: PLAYER_COLORS[i % PLAYER_COLORS.length],
-          }))}
-          isolated={isolated}
-          onToggle={toggle}
-          onAll={() => setIsolated(new Set())}
-        />
-      </div>
+      {!solo && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <p className="font-display text-sm">COMPARE</p>
+          <PlayerSelect
+            players={players.map((p, i) => ({
+              label: p.stats.riotId.label,
+              color: PLAYER_COLORS[i % PLAYER_COLORS.length],
+            }))}
+            isolated={isolated}
+            onToggle={toggle}
+            onAll={() => setIsolated(new Set())}
+          />
+        </div>
+      )}
       <div className="space-y-4">
         {METRICS.map((m) => {
           const signedMax = m.signed ? Math.max(10, ...players.map((p) => Math.abs(m.get(p)))) : 0;
@@ -63,15 +66,21 @@ export default function ComparisonGraph({ players }: { players: ScoredPlayer[] }
                       style={{ opacity: opacityFor(i, best) }}
                       title={`${p.stats.riotId.label} — ${m.label}: ${m.format(v)} / ${m.max}`}
                     >
-                      <button
-                        type="button"
-                        onClick={() => toggle(i)}
-                        aria-pressed={isolated.has(i)}
-                        title={`Isolate ${p.stats.riotId.label}`}
-                        className="w-20 sm:w-32 shrink-0 cursor-pointer truncate text-left font-pixel text-base sm:text-lg text-zinc-300 hover:text-pix"
-                      >
-                        {p.stats.riotId.name}
-                      </button>
+                      {solo ? (
+                        <span className="w-20 sm:w-32 shrink-0 truncate text-left font-pixel text-base sm:text-lg text-zinc-300">
+                          {p.stats.riotId.name}
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => toggle(i)}
+                          aria-pressed={isolated.has(i)}
+                          title={`Isolate ${p.stats.riotId.label}`}
+                          className="w-20 sm:w-32 shrink-0 cursor-pointer truncate text-left font-pixel text-base sm:text-lg text-zinc-300 hover:text-pix"
+                        >
+                          {p.stats.riotId.name}
+                        </button>
+                      )}
                       {m.signed ? (
                         <div className="relative h-3 flex-1 border border-line bg-ink">
                           <span aria-hidden className="absolute inset-y-0 left-1/2 w-px bg-zinc-500" />

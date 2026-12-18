@@ -1,12 +1,16 @@
 @import "tailwindcss";
 
 @theme {
-  --color-valorant: #ff4655;
-  --color-pix: #45b5be;
-  --color-ice: #d7e7f7;
-  --color-ink: #232326;
-  --color-panel: #2d2d33;
-  --color-line: #494952;
+  /* Dark mode (default): deep navy + soft sky accent, matte pixel
+     shadows, no glow. Sky (pix) stays clear of the mint-wins /
+     coral-losses status colors. */
+  --color-valorant: #f95d72;
+  --color-pix: #93b4e8;
+  --color-ice: #d3e2f5;
+  --color-ink: #131b2a;
+  --color-panel: #1c2942;
+  --color-line: #3d5176;
+  --shadow-px: #0b111e;
   --font-display: var(--font-press), monospace;
   --font-pixel: var(--font-vt323), monospace;
   --font-body: var(--font-inter), system-ui, sans-serif;
@@ -16,13 +20,27 @@
 .px-card {
   border: 3px solid var(--color-line);
   background-color: var(--color-panel);
-  box-shadow: 5px 5px 0 #101018;
+  box-shadow: 5px 5px 0 var(--shadow-px);
 }
 .px-card-pix {
   border-color: var(--color-pix);
 }
 .pixelated {
   image-rendering: pixelated;
+}
+/* Valorant role glyphs ship white-on-transparent: invert only on light panels. */
+.role-icon {
+  filter: none;
+}
+html[data-theme="light"] .role-icon {
+  filter: invert(1);
+}
+/* Badge tooltips: instant custom tip on badge hover (no native title). */
+.badge-tip {
+  display: none;
+}
+.badge-wrap:hover .badge-tip {
+  display: block;
 }
 /* Every dropdown: MenuSelect/AgentSelect triggers use .px-select, menus use .px-menu. */
 .px-select {
@@ -34,8 +52,8 @@
   font-family: var(--font-vt323), monospace;
   font-size: 20px;
   line-height: 1;
-  padding: 7px 34px 7px 12px;
-  box-shadow: 3px 3px 0 #101018;
+  padding: 7px 10px 7px 12px;
+  box-shadow: 3px 3px 0 var(--shadow-px);
   outline: none;
   cursor: pointer;
 }
@@ -45,7 +63,7 @@
 .px-menu {
   border: 3px solid var(--color-line);
   background-color: var(--color-panel);
-  box-shadow: 5px 5px 0 #101018;
+  box-shadow: 5px 5px 0 var(--shadow-px);
 }
 /* Collapsible profile-card chevrons (<details> driven). */
 summary::-webkit-details-marker {
@@ -86,17 +104,36 @@ details[open] .chev {
 
 body {
   background-color: var(--color-ink);
-  color: #f4f4f5;
+  color: #eaf2fd;
   font-family: var(--font-body);
+}
+
+/* Dark mode (default): blue-tinted zinc ramp so text matches the navy
+   surfaces (all zinc utilities read these vars). */
+html:not([data-theme="light"]) {
+  --color-zinc-50: #f5f9ff;
+  --color-zinc-100: #eaf2fd;
+  --color-zinc-200: #d3e3f8;
+  --color-zinc-300: #b3cbe9;
+  --color-zinc-400: #8fb0d9;
+  --color-zinc-500: #6f92c4;
+  --color-zinc-600: #5574a3;
+  --color-zinc-700: #425b80;
+  --color-zinc-800: #33465f;
+  --color-zinc-900: #26344a;
+  --color-zinc-950: #1a2436;
 }
 
 /* Light mode: remap surface tokens and invert the zinc text ramp (all zinc
    utilities read these vars, so one block re-themes the whole app). */
 html[data-theme="light"] {
+  --color-valorant: #ff4655;
+  --color-pix: #45b5be;
   --color-ink: #e9e6df;
   --color-panel: #f7f5f0;
   --color-line: #c6c0b2;
   --color-ice: #22303a;
+  --shadow-px: #101018;
   --color-zinc-50: #18181b;
   --color-zinc-100: #27272a;
   --color-zinc-200: #3f3f46;
@@ -112,14 +149,14 @@ html[data-theme="light"] {
 html[data-theme="light"] body {
   color: #27272a;
 }
-/* Form chips: dark tiles by default, soft tints in light mode. */
+/* Form chips: soft plum tiles by default, soft tints in light mode. */
 .chip-w {
-  background-color: #0a2e22;
-  color: #35f2a6;
+  background-color: #1e3d2f;
+  color: #8fe3bb;
 }
 .chip-l {
-  background-color: #2b0d12;
-  color: #f87171;
+  background-color: #40202e;
+  color: #fda4af;
 }
 html[data-theme="light"] .chip-w {
   background-color: #c9f2dd;

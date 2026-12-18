@@ -1,5 +1,6 @@
 import type { StoredMatch } from "./henrik";
-import type { MatchScoreboard, RecentGame } from "./types";
+import type { MatchScoreboard, MatchTags, RecentGame, RoundLine } from "./types";
+import { EMPTY_MATCH_TAGS } from "./types";
 
 export type RecentMetric = "acs" | "kd" | "adr";
 
@@ -15,6 +16,82 @@ export interface PerfInfo {
   econAvg: number | null;
   abilityCasts: number | null;
   firstBloods: number;
+  tags: MatchTags;
+  rounds: RoundLine[];
+}
+
+/**
+ * Derive highlight tags from one v4 match payload for one player:
+ * multi-kill rounds (3K/4K/ACE) and won clutches (last teammate alive).
+ * Defensive against missing rounds/kills.
+ */
+/** Per-round kills for one player + whether their team won the round. */
+export function roundSeries(raw: unknown, puuid: string): RoundLine[] {
+  const m = raw as any;
+  const rounds: any[] = Array.isArray(m?.rounds) ? m.rounds : [];
+  const kills: any[] = Array.isArray(m?.kills) ? m.kills : [];
+  const myTeam = (Array.isArray(m?.players) ? m.players : []).find((p: any) => p?.puuid === puuid)?.team_id;
+  const byRound = new Map<number, number>();
+  for (const k of kills) {
+    if (k?.killer?.puuid === puuid && typeof k?.round === "number") {
+      byRound.set(k.round, (byRound.get(k.round) ?? 0) + 1);
+    }
+  }
+  return rounds.map((r) => ({
+    kills: byRound.get(r?.id) ?? 0,
+    won: typeof r?.winning_team === "string" && r.winning_team === myTeam,
+  }));
+}
+
+export function matchTags(raw: unknown, puuid: string): MatchTags {
+  const m = raw as any;
+  const out: MatchTags = { triples: 0, quads: 0, aces: 0, clutches: {}, clutchLost1v1: 0 };
+  const rounds: any[] = Array.isArray(m?.rounds) ? m.rounds : [];
+  const kills: any[] = Array.isArray(m?.kills) ? m.kills : [];
+  const teamOf = new Map<string, string>();
+  for (const p of Array.isArray(m?.players) ? m.players : []) {
+    if (typeof p?.puuid === "string" && typeof p?.team_id === "string") teamOf.set(p.puuid, p.team_id);
+  }
+  const myTeam = teamOf.get(puuid);
+  const killsByRound = new Map<number, any[]>();
+  for (const k of kills) {
+    if (typeof k?.round !== "number") continue;
+    const list = killsByRound.get(k.round) ?? [];
+    list.push(k);
+    killsByRound.set(k.round, list);
+  }
+  for (const r of rounds) {
+    const rk = (killsByRound.get(r?.id) ?? []).sort(
+      (a, b) => (a?.time_in_round_in_ms ?? 0) - (b?.time_in_round_in_ms ?? 0),
+    );
+    const mine = rk.filter((k) => k?.killer?.puuid === puuid).length;
+    if (mine >= 5) out.aces++;
+    else if (mine === 4) out.quads++;
+    else if (mine === 3) out.triples++;
+
+    if (!myTeam) continue;
+    const alive = new Set(teamOf.keys());
+    let clutchAgainst: number | null = null;
+    let died = false;
+    for (const k of rk) {
+      const victim = k?.victim?.puuid;
+      if (typeof victim === "string") alive.delete(victim);
+      if (victim === puuid) {
+        died = true;
+        break;
+      }
+      if (clutchAgainst !== null) continue;
+      const matesAlive = [...alive].filter((id) => teamOf.get(id) === myTeam).length;
+      const enemiesAlive = [...alive].filter((id) => teamOf.get(id) !== myTeam).length;
+      if (matesAlive === 1 && enemiesAlive >= 1) clutchAgainst = enemiesAlive;
+    }
+    if (!died && clutchAgainst !== null && r?.winning_team === myTeam) {
+      out.clutches[clutchAgainst] = (out.clutches[clutchAgainst] ?? 0) + 1;
+    } else if (!died && clutchAgainst === 1 && typeof r?.winning_team === "string" && r.winning_team !== myTeam) {
+      out.clutchLost1v1++;
+    }
+  }
+  return out;
 }
 
 /**
@@ -51,6 +128,8 @@ export function indexPerformance(raw: unknown, puuid: string): Map<string, PerfI
       econAvg: typeof me.economy?.spent?.average === "number" ? me.economy.spent.average : null,
       abilityCasts: castTotal > 0 ? castTotal : null,
       firstBloods,
+      tags: matchTags(m, puuid),
+      rounds: roundSeries(m, puuid),
     });
   }
   return map;
@@ -136,6 +215,7 @@ export function summarizeRecentGames(
   limit = 10,
   perfMap?: Map<string, PerfInfo>,
   boardMap?: Map<string, MatchScoreboard>,
+  rrMap?: Map<string, { rrChange: number; rrAfter: number }>,
 ): RecentGame[] {
   const out: RecentGame[] = [];
   for (const m of matches) {
@@ -149,6 +229,7 @@ export function summarizeRecentGames(
     const oppScore = s.team === "Blue" ? m.teams.red : m.teams.blue;
     const shots = s.shots.head + s.shots.body + s.shots.leg;
     const perf = (m.meta.id && perfMap?.get(m.meta.id)) || null;
+    const rr = (m.meta.id && rrMap?.get(m.meta.id)) || null;
     out.push({
       id: m.meta.id ?? "",
       date: (m.meta.started_at ?? "").slice(0, 10),
@@ -163,6 +244,10 @@ export function summarizeRecentGames(
       hasPerfDetail: perf != null,
       tier: typeof s.tier === "number" ? s.tier : null,
       tierIconUrl: null,
+      rrChange: rr?.rrChange ?? null,
+      rrAfter: rr?.rrAfter ?? null,
+      tags: perf?.tags ?? EMPTY_MATCH_TAGS,
+      roundLines: perf?.rounds ?? [],
       map: m.meta.map?.name ?? "?",
       agentName: s.character?.name ?? "?",
       agentUuid: s.character?.id ?? null,

@@ -7,8 +7,8 @@ const vt323 = VT323({ weight: "400", subsets: ["latin"], variable: "--font-vt323
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 
 export const metadata: Metadata = {
-  title: "NOTTENZ. prove it.",
-  description: "Think you're him? Prove it. Compare Valorant players and get absolutely cooked.",
+  title: "Nottenz",
+  description: "Compare Valorant player stats.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

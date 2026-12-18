@@ -1,11 +1,12 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { parsePlayerInput, parsePlayers, parseWindow } from "./parse.ts";
-import { aggregateMatches, selectWindow } from "./aggregate.ts";
+import { parseAct, parsePlayerInput, parsePlayers } from "./parse.ts";
+import { aggregateMatches, selectAct } from "./aggregate.ts";
 import { scorePlayer } from "./score.ts";
 import { normalizeRankV1, normalizeRankV3 } from "./henrik.ts";
 import { normalizeAgents, resolveAgentImage } from "./agents.ts";
-import { halfAverages, indexPerformance, indexScoreboards, summarizeRecentGames } from "./recent.ts";
+import { halfAverages, indexPerformance, indexScoreboards, matchTags, roundSeries, summarizeRecentGames } from "./recent.ts";
+import { agentRole, ROLES, roleIconUrl } from "./roles.ts";
 import { normalizeRankIcons } from "./ranks.ts";
 import { normalizeMaps } from "./maps.ts";
 import { confidenceFor } from "./score.ts";
@@ -52,13 +53,76 @@ describe("parsePlayers", () => {
     const r = parsePlayers({ p: ["PROBONer%23MAMA", "drippuhh#2176", "junk"] });
     assert.deepEqual(r.map((x) => x.label), ["PROBONer#MAMA", "drippuhh#2176"]);
   });
-  it("falls back to legacy a/b params", () => {
-    const r = parsePlayers({ a: "PROBONer#MAMA", b: "drippuhh#2176" });
-    assert.equal(r.length, 2);
-  });
   it("caps at 5 players", () => {
     const r = parsePlayers({ p: ["A#1111", "B#2222", "C#3333", "D#4444", "E#5555", "F#6666"] });
     assert.equal(r.length, 5);
+  });
+});
+
+describe("agent roles", () => {
+  it("maps agents to their roles case-insensitively", () => {
+    assert.equal(agentRole("Jett"), "Duelist");
+    assert.equal(agentRole("kay/o"), "Initiator");
+    assert.equal(agentRole("Cypher"), "Sentinel");
+    assert.equal(agentRole("OMEN"), "Controller");
+    assert.equal(agentRole("NotAnAgent"), null);
+  });
+  it("covers the four roles with icon urls", () => {
+    assert.deepEqual([...ROLES], ["Duelist", "Initiator", "Sentinel", "Controller"]);
+    assert.equal(roleIconUrl("Duelist"), "/roles/duelist.png");
+  });
+});
+
+describe("matchTags", () => {
+  const me = "me", mate = "mate", e1 = "e1", e2 = "e2", e3 = "e3";
+  const kill = (round: number, t: number, killer: string, victim: string) => ({
+    round, time_in_round_in_ms: t, killer: { puuid: killer }, victim: { puuid: victim },
+  });
+  const payload = {
+    players: [
+      { puuid: me, team_id: "Blue" }, { puuid: mate, team_id: "Blue" },
+      { puuid: e1, team_id: "Red" }, { puuid: e2, team_id: "Red" }, { puuid: e3, team_id: "Red" },
+    ],
+    rounds: [
+      { id: 0, winning_team: "Blue" },
+      { id: 1, winning_team: "Blue" },
+      { id: 2, winning_team: "Blue" },
+      { id: 3, winning_team: "Red" },
+      { id: 4, winning_team: "Red" },
+    ],
+    kills: [
+      // round 0: triple kill
+      kill(0, 1000, me, e1), kill(0, 2000, me, e2), kill(0, 3000, me, e3),
+      // round 1: mate dies first (1v2), then I clean up and win
+      kill(1, 1000, e1, mate), kill(1, 2000, me, e1), kill(1, 3000, me, e2),
+      // round 2: 1v1 clutch (mate trades two enemies first)
+      kill(2, 500, mate, e3), kill(2, 1000, mate, e1),
+      kill(2, 2000, e2, mate), kill(2, 3000, me, e2),
+      // round 3: 1v1 situation but we lose (I die)
+      kill(3, 1000, e1, mate), kill(3, 2000, e2, me),
+      // round 4: mate trades down to a 1v1, I survive but we lose the round
+      kill(4, 500, mate, e3), kill(4, 1000, mate, e1),
+      kill(4, 2000, e2, mate),
+    ],
+  };
+
+  it("counts multi-kills and only won clutches", () => {
+    const t = matchTags(payload, me);
+    assert.equal(t.triples, 1);
+    assert.equal(t.quads, 0);
+    assert.equal(t.aces, 0);
+    assert.deepEqual(t.clutches, { 1: 1, 3: 1 });
+    assert.equal(t.clutchLost1v1, 1);
+  });
+  it("is defensive on junk", () => {
+    const t = matchTags({}, me);
+    assert.deepEqual(t, { triples: 0, quads: 0, aces: 0, clutches: {}, clutchLost1v1: 0 });
+  });
+  it("roundSeries reports kills and outcome per round", () => {
+    const series = roundSeries(payload, me);
+    assert.equal(series.length, 5);
+    assert.deepEqual(series[0], { kills: 3, won: true });
+    assert.deepEqual(series[3], { kills: 0, won: false });
   });
 });
 
@@ -91,11 +155,14 @@ describe("rank normalizers", () => {
   });
 });
 
-describe("parseWindow", () => {
-  it("defaults to act", () => {
-    assert.equal(parseWindow(undefined), "act");
-    assert.equal(parseWindow("20"), "20");
-    assert.equal(parseWindow("bogus"), "act");
+describe("parseAct", () => {
+  it("defaults to latest", () => {
+    assert.equal(parseAct(undefined), "latest");
+    assert.equal(parseAct(""), "latest");
+    assert.equal(parseAct("  "), "latest");
+  });
+  it("keeps a concrete season id", () => {
+    assert.equal(parseAct("season-123"), "season-123");
   });
 });
 
@@ -114,24 +181,35 @@ describe("aggregateMatches", () => {
     match("2026-08-01T00:00:00Z", "s1"),
   ];
 
-  it("act window uses only the latest season", () => {
-    const { slice } = selectWindow(matches, "act");
+  it("latest act uses only the latest season", () => {
+    const { slice, seasonId } = selectAct(matches, "latest");
+    assert.equal(seasonId, "s2");
     assert.equal(slice.length, 6);
-    const stats = aggregateMatches(id, "na", 500, null, matches, "act");
+    const stats = aggregateMatches(id, "na", 500, null, matches, "latest");
     assert.equal(stats.matches, 6);
     assert.equal(stats.wins, 5);
+    assert.equal(stats.actSeasonId, "s2");
+    assert.equal(stats.actLabel, "E26: A6");
   });
 
-  it("last-20 aggregates across seasons and computes rates", () => {
-    const stats = aggregateMatches(id, "na", 500, null, matches, "20" as const);
-    assert.equal(stats.matches, 10);
-    assert.equal(stats.kd, 140 / 155);
-    assert.equal(stats.rounds, 200);
-    assert.ok(stats.hsPct > 29 && stats.hsPct < 31);
+  it("a specific act aggregates only that season", () => {
+    const pool = [
+      ...matches,
+      match("2026-07-01T00:00:00Z", "s1"),
+    ];
+    const stats = aggregateMatches(id, "na", 500, null, pool, "s1");
+    assert.equal(stats.matches, 5);
+    assert.equal(stats.actSeasonId, "s1");
+  });
+
+  it("throws when a selected act has too few matches", () => {
+    assert.throws(() => aggregateMatches(id, "na", 500, null, matches, "s1"), /Only 4 stored/);
   });
 
   it("derives agents, maps, form, streak, damage diff and best game", () => {
-    const stats = aggregateMatches(id, "na", 500, null, matches, "20" as const, { cardUrl: "https://x/card.png" });
+    const pool = Array.from({ length: 10 }, (_, i) => match(`2026-12-${String(14 - i).padStart(2, "0")}T00:00:00Z`, "s2"));
+    pool[1] = match("2026-12-13T00:00:00Z", "s2", { kills: 5, deaths: 20 }, [7, 13]);
+    const stats = aggregateMatches(id, "na", 500, null, pool, "latest", { cardUrl: "https://x/card.png" });
     assert.equal(stats.cardUrl, "https://x/card.png");
     assert.equal(stats.agents[0].name, "Omen");
     assert.equal(stats.agents[0].uuid, "omen-uuid");
@@ -154,14 +232,14 @@ describe("aggregateMatches", () => {
 
   it("throws on too few matches", () => {
     const few = [match("2026-12-14T00:00:00Z", "s2"), match("2026-12-13T00:00:00Z", "s2")];
-    assert.throws(() => aggregateMatches(id, "na", 1, null, few, "act"), /Only 2 stored/);
+    assert.throws(() => aggregateMatches(id, "na", 1, null, few, "latest"), /Only 2 stored/);
   });
 });
 
 describe("scorePlayer", () => {
   it("orders a stronger player higher and stays in 0-100", () => {
     const base = aggregateMatches(id, "na", 1, null, Array.from({ length: 6 }, (_, i) =>
-      match(`2026-12-1${i}T00:00:00Z`, "s2")), "act");
+      match(`2026-12-1${i}T00:00:00Z`, "s2")), "latest");
     const weak = scorePlayer({ ...base, acs: 160, kd: 0.8, kda: 1.0, adr: 110, winPct: 40, hsPct: 18 });
     const strong = scorePlayer({ ...base, acs: 280, kd: 1.3, kda: 1.8, adr: 170, winPct: 60, hsPct: 38 });
     assert.ok(strong.score > weak.score);
@@ -172,7 +250,7 @@ describe("scorePlayer", () => {
 describe("sample shrinkage + confidence", () => {
   it("same raw stats: bigger sample scores closer to raw (less shrinkage)", () => {
     const base = aggregateMatches(id, "na", 1, null, Array.from({ length: 6 }, (_, i) =>
-      match(`2026-12-1${i}T00:00:00Z`, "s2")), "act");
+      match(`2026-12-1${i}T00:00:00Z`, "s2")), "latest");
     const hot = { acs: 280, kd: 1.3, kda: 1.8, adr: 170, winPct: 60, hsPct: 38 };
     const small = scorePlayer({ ...base, ...hot, matches: 10 });
     const large = scorePlayer({ ...base, ...hot, matches: 200 });

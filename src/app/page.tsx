@@ -9,13 +9,13 @@ export default function HomePage() {
       </div>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src="/footer-art.jpg"
+        src="/bg-night-city.png"
         alt=""
         aria-hidden
-        className="pointer-events-none absolute inset-0 h-full w-full select-none object-cover object-[68%_center] sm:object-[82%_center] opacity-30"
+        className="pixelated pointer-events-none absolute inset-0 h-full w-full select-none object-cover object-center opacity-45"
         style={{
-          WebkitMaskImage: "linear-gradient(to right, transparent 0%, black 45%)",
-          maskImage: "linear-gradient(to right, transparent 0%, black 45%)",
+          WebkitMaskImage: "linear-gradient(to right, transparent 0%, black 35%)",
+          maskImage: "linear-gradient(to right, transparent 0%, black 35%)",
         }}
       />
       <section className="relative flex-1 flex flex-col items-center justify-center px-6 py-16 text-center">

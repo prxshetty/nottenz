@@ -9,10 +9,12 @@ export interface MenuSelectOption {
   imageUrl?: string | null;
   /** Generated transparent portrait: render bare, else original icon tile. */
   bareImage?: boolean;
+  /** Black-on-transparent glyph (role logos): invert in dark mode via .role-icon. */
+  invertible?: boolean;
 }
 
 /** The one custom single-select dropdown (px-select trigger + px-menu):
- *  Mode, Season/Act, Sample window, Agent. Checkmark on the active row. */
+ *  Mode, Season/Act, Agent. Checkmark on the active row. */
 export default function MenuSelect({
   ariaLabel,
   value,
@@ -52,7 +54,7 @@ export default function MenuSelect({
             <img
               src={current.imageUrl}
               alt={current.label}
-              className={`h-6 w-6 shrink-0 object-contain ${current.bareImage ? "" : "bg-ink"}`}
+              className={`h-6 w-6 shrink-0 object-contain ${current.bareImage ? "" : "bg-ink"} ${current.invertible ? "role-icon pixelated" : ""}`}
             />
           )}
           <span className="truncate">{current?.label}</span>
@@ -79,7 +81,7 @@ export default function MenuSelect({
                   src={o.imageUrl}
                   alt={o.label}
                   loading="lazy"
-                  className={`h-8 w-8 shrink-0 object-contain ${o.bareImage ? "" : "bg-ink"}`}
+                  className={`h-8 w-8 shrink-0 object-contain ${o.bareImage ? "" : "bg-ink"} ${o.invertible ? "role-icon pixelated" : ""}`}
                 />
               )}
               <span className="min-w-0 flex-1 truncate">{o.label}</span>

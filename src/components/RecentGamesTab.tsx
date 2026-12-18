@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { halfAverages, metricValue, type RecentMetric } from "@/lib/recent";
 import MenuSelect from "@/components/MenuSelect";
 import ModeSelect, { type ModeFilter } from "@/components/ModeSelect";
@@ -9,6 +9,7 @@ import PlayerSelect from "@/components/PlayerSelect";
 import AgentSelect from "@/components/AgentSelect";
 import { agentPxUrl, agentSlug } from "@/lib/agentPx";
 import { agentPerformanceIndex } from "@/lib/agentCompare";
+import { agentRole, ROLES, roleIconUrl } from "@/lib/roles";
 import type { AgentSummary, ModeSplit, RecentGame } from "@/lib/types";
 
 export interface RecentPlayerInput {
@@ -34,12 +35,98 @@ function timeAgo(iso: string): string {
   return `${Math.floor(hours / 24)}d ago`;
 }
 
-function StatCol({ label, value, className = "" }: { label: string; value: string; className?: string }) {
+function StatCol({ label, value, className = "", suffix }: { label: string; value: string; className?: string; suffix?: React.ReactNode }) {
   return (
     <div className="shrink-0 text-right">
-      <p className="font-pixel text-xs sm:text-base leading-none tracking-wide sm:tracking-widest text-zinc-500">{label}</p>
-      <p className={`font-pixel text-base sm:text-xl leading-tight tabular-nums ${className}`}>{value}</p>
+      <p className="font-pixel text-xs sm:text-base leading-none tracking-wide sm:tracking-widest whitespace-nowrap text-zinc-500">{label}</p>
+      <p className={`block whitespace-nowrap font-pixel text-base sm:text-xl leading-tight tabular-nums ${className}`}>
+        {value}
+        {suffix}
+      </p>
     </div>
+  );
+}
+
+/** One crest badge with an instant custom tooltip (no native title).
+ *  Magnifies on its own hover only, not on row hover. */
+function BadgeImg({
+  src,
+  alt,
+  tip,
+  count,
+  countClass = "text-[#e8b64c]",
+  sizeClass = "h-6 w-6 sm:h-7 sm:w-7",
+}: {
+  src: string;
+  alt: string;
+  tip: string;
+  count?: number;
+  countClass?: string;
+  sizeClass?: string;
+}) {
+  return (
+    <span className="badge-wrap relative inline-flex transition-transform duration-150 hover:scale-125">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={src} alt={alt} className={`${sizeClass} object-contain pixelated`} loading="lazy" />
+      {count != null && count > 1 && (
+        <span className={`absolute bottom-0 left-1/2 -translate-x-1/2 font-pixel text-[9px] leading-none [text-shadow:1px_1px_0_var(--shadow-px)] ${countClass}`}>×{count}</span>
+      )}
+      <span className="badge-tip pointer-events-none absolute bottom-full left-1/2 z-30 mb-1 -translate-x-1/2 whitespace-nowrap border-2 border-line bg-panel px-1.5 py-0.5 font-pixel text-[10px] leading-none text-zinc-100 shadow-[2px_2px_0_var(--shadow-px)]">
+        {tip}
+      </span>
+    </span>
+  );
+}
+
+/** Crest badges rendered inline after the map name / personal board
+ *  position in collapsed match rows. Artwork: Pixel Art Achievement
+ *  Badge Set crops in public/badges/set (ACE = skulls crest; a 1v5
+ *  clutch folds into ACE, as does 5K). */
+function InlineBadges({ g, mvp }: { g: RecentGame; mvp?: boolean }) {
+  const clutchEntries = Object.entries(g.tags.clutches)
+    .map(([n, c]) => [Number(n), c] as const)
+    .filter(([n]) => n < 5)
+    .sort((a, b) => b[0] - a[0]);
+  const clutch5 = g.tags.clutches[5] ?? 0;
+  const aceCount = g.tags.aces > 0 ? g.tags.aces : clutch5;
+  if (!mvp && !aceCount && clutchEntries.length === 0 && !g.tags.quads && !g.tags.triples && !g.tags.clutchLost1v1) return null;
+  return (
+    <span className="inline-flex shrink-0 items-center gap-1">
+      {mvp && <BadgeImg src="/badges/set/mvp.png" alt="MVP" tip="MVP" />}
+      {aceCount > 0 && (
+        <BadgeImg
+          src="/badges/set/ace.png"
+          alt="ACE"
+          tip={clutch5 > 0 ? `ACE · 1v5 clutch` : `ACE`}
+          count={aceCount}
+        />
+      )}
+      {clutchEntries.map(([n, c]) => (
+        <BadgeImg
+          key={n}
+          src={`/badges/set/clutch1v${n}.png`}
+          alt={`1v${n} clutch`}
+          tip={`1v${n} clutch${c > 1 ? ` ×${c}` : ""}`}
+          count={c}
+          countClass="text-pix"
+        />
+      ))}
+      {g.tags.quads > 0 && (
+        <BadgeImg src="/badges/set/4k.png" alt="4K" tip={`4K${g.tags.quads > 1 ? ` ×${g.tags.quads}` : ""}`} count={g.tags.quads} />
+      )}
+      {g.tags.triples > 0 && (
+        <BadgeImg src="/badges/set/3k.png" alt="3K" tip={`3K${g.tags.triples > 1 ? ` ×${g.tags.triples}` : ""}`} count={g.tags.triples} countClass="text-pix" />
+      )}
+      {g.tags.clutchLost1v1 > 0 && (
+        <BadgeImg
+          src="/badges/set/lost1v1.png"
+          alt="1v1 lost"
+          tip={`1v1 lost${g.tags.clutchLost1v1 > 1 ? ` ×${g.tags.clutchLost1v1}` : ""}`}
+          count={g.tags.clutchLost1v1}
+          countClass="text-zinc-400"
+        />
+      )}
+    </span>
   );
 }
 
@@ -198,15 +285,23 @@ export default function RecentGamesTab({
   players,
   pxAgents = [],
   seasonOptions,
+  selectedActId,
+  baseParams,
   agentSummaries,
 }: {
   players: RecentPlayerInput[];
   pxAgents?: string[];
   /** Full act/season list (same source as the Agents tab); falls back to acts present in recent games. */
   seasonOptions?: { id: string; short: string }[];
+  /** Resolved selected act season id (controls the whole comparison). */
+  selectedActId?: string;
+  /** URL query params for the player list (used when changing act). */
+  baseParams?: string;
   /** Per-player all-history agent summaries, for the agent verdict strip. */
   agentSummaries?: AgentSummary[][];
 }) {
+  const router = useRouter();
+  const pathname = usePathname();
   const [metric, setMetric] = useState<RecentMetric>("acs");
   const [trendRange, setTrendRange] = useState<string>("10");
   const [isolated, setIsolated] = useState<ReadonlySet<number>>(new Set());
@@ -214,13 +309,29 @@ export default function RecentGamesTab({
   const [verdictOpen, setVerdictOpen] = useState(false);
   const [detailTab, setDetailTab] = useState<"scoreboard" | "performance">("scoreboard");
   const [modeFilter, setModeFilter] = useState<ModeFilter>("ranked");
-  const [actFilter, setActFilter] = useState<string>("all");
+  const [actFilter, setActFilter] = useState<string>(selectedActId ?? "all");
   const [agentFilter, setAgentFilter] = useState<string>("all");
+  const [roleFilter, setRoleFilter] = useState<string>("all");
   const [mapFilter, setMapFilter] = useState<string>("all");
   const [visibleCount, setVisibleCount] = useState(10);
+
+  useEffect(() => {
+    if (selectedActId) setActFilter(selectedActId);
+  }, [selectedActId]);
+
   useEffect(() => {
     setVisibleCount(10);
-  }, [modeFilter, actFilter, agentFilter, mapFilter, players]);
+  }, [modeFilter, actFilter, agentFilter, roleFilter, mapFilter, players]);
+
+  const onActChange = (next: string) => {
+    setActFilter(next);
+    if (selectedActId && baseParams !== undefined) {
+      const params = new URLSearchParams(baseParams);
+      if (next) params.set("act", next);
+      router.push(`${pathname}?${params.toString()}`);
+    }
+  };
+
   const togglePlayer = (i: number) =>
     setIsolated((prev) => {
       const next = new Set(prev);
@@ -293,12 +404,19 @@ export default function RecentGamesTab({
     [players, modeFilter, actSeasonId, mapFilter],
   );
   const poolGames: RecentGame[][] = useMemo(
-    () => basePool.map((list) => list.filter((g) => agentFilter === "all" || g.agentName === agentFilter)),
-    [basePool, agentFilter],
+    () =>
+      basePool.map((list) =>
+        list.filter(
+          (g) =>
+            (agentFilter === "all" || g.agentName === agentFilter) &&
+            (roleFilter === "all" || agentRole(g.agentName) === roleFilter),
+        ),
+      ),
+    [basePool, agentFilter, roleFilter],
   );
 
   const displayGames: RecentGame[][] = useMemo(() => {
-    if (agentFilter !== "all") return poolGames.map((list) => [...list].sort((a, b) => b.acs - a.acs).slice(0, visibleCount));
+    if (agentFilter !== "all" || roleFilter !== "all") return poolGames.map((list) => [...list].sort((a, b) => b.acs - a.acs).slice(0, visibleCount));
     if (players.length === 1) return [poolGames[0].slice(0, visibleCount)];
     // Multiplayer list (no agent selected): only matches everyone played together.
     const idSets = basePool.map((list) => new Set(list.map((g) => g.id).filter(Boolean)));
@@ -309,14 +427,14 @@ export default function RecentGamesTab({
         .sort((a, b) => b.startedAt.localeCompare(a.startedAt))
         .slice(0, visibleCount),
     );
-  }, [poolGames, basePool, players.length, visibleCount, agentFilter]);
+  }, [poolGames, basePool, players.length, visibleCount, agentFilter, roleFilter]);
 
   const sharedTotal = useMemo(() => {
-    if (agentFilter !== "all") return Math.max(0, ...poolGames.map((l) => l.length));
+    if (agentFilter !== "all" || roleFilter !== "all") return Math.max(0, ...poolGames.map((l) => l.length));
     if (players.length === 1) return poolGames[0]?.length ?? 0;
     const idSets = basePool.map((list) => new Set(list.map((g) => g.id).filter(Boolean)));
     return [...idSets[0]].filter((id) => idSets.every((s) => s.has(id))).length;
-  }, [poolGames, basePool, players.length, agentFilter]);
+  }, [poolGames, basePool, players.length, agentFilter, roleFilter]);
 
   // Form-trend series: each player's own pool (not just shared games),
   // narrowed by the time-range filter anchored to the newest stored game
@@ -341,7 +459,7 @@ export default function RecentGamesTab({
   const trendRangeLabel =
     { "10": "LAST 10", week: "LAST WEEK", month: "LAST MONTH", year: "LAST YEAR", act: "THIS ACT", all: "ALL SEASONS" }[trendRange] ?? "LAST 10";
   const sharedEmpty =
-    agentFilter !== "all" ? poolGames.every((l) => l.length === 0) : players.length > 1 && displayGames[0].length === 0;
+    agentFilter !== "all" || roleFilter !== "all" ? poolGames.every((l) => l.length === 0) : players.length > 1 && displayGames[0].length === 0;
 
   // Agent verdict from all-history summaries (current mode scope): who is
   // better on the selected agent across their own games, not shared ones.
@@ -375,17 +493,21 @@ export default function RecentGamesTab({
     const [, m, d] = iso.split("-");
     return `${MONTHS[Number(m) - 1] ?? ""} ${Number(d) ?? ""}`.trim();
   };
-  const dayAgg = new Map<string, { w: number; l: number; games: number }>();
+  const dayAgg = new Map<string, { w: number; l: number; games: number; rr: number; hasRr: boolean }>();
   for (const slot of slots) {
     const d = slotDateOf(slot);
     if (!d) continue;
-    const agg = dayAgg.get(d) ?? { w: 0, l: 0, games: 0 };
+    const agg = dayAgg.get(d) ?? { w: 0, l: 0, games: 0, rr: 0, hasRr: false };
     for (const list of displayGames) {
       const g = list[slot];
       if (!g) continue;
       agg.games++;
       if (g.won) agg.w++;
       else agg.l++;
+      if (g.rrChange !== null) {
+        agg.rr += g.rrChange;
+        agg.hasRr = true;
+      }
     }
     dayAgg.set(d, agg);
   }
@@ -403,43 +525,59 @@ export default function RecentGamesTab({
   return (
     <div>
       {/* Filters: mode + act */}
-      <div className="flex flex-wrap items-end gap-3">
-        <div>
+      <div className="flex flex-wrap items-end gap-3 lg:flex-nowrap">
+        <div className="min-w-[140px] flex-1 sm:min-w-0 sm:flex-none">
           <span className={labelCls}>MODE</span>
-          <ModeSelect value={modeFilter} onChange={setModeFilter} />
+          <ModeSelect value={modeFilter} onChange={setModeFilter} wrapperClassName="w-full sm:w-32" />
         </div>
-        <div>
+        <div className="min-w-[140px] flex-1 sm:min-w-0 sm:flex-none">
           <span className={labelCls}>PLAYERS</span>
           <PlayerSelect
             players={players}
             isolated={isolated}
             onToggle={togglePlayer}
             onAll={() => setIsolated(new Set())}
-            wrapperClassName="w-52"
+            wrapperClassName="w-full sm:w-40"
           />
         </div>
-        <div>
+        <div className="min-w-[140px] flex-1 sm:min-w-0 sm:flex-none">
           <span className={labelCls}>AGENT</span>
-          <AgentSelect agents={agentOptions} pxAgents={pxAgents} value={agentFilter} onChange={setAgentFilter} />
+          <AgentSelect agents={agentOptions} pxAgents={pxAgents} value={agentFilter} onChange={setAgentFilter} wrapperClassName="w-full sm:w-40" />
         </div>
-        <div>
+        <div className="min-w-[140px] flex-1 sm:min-w-0 sm:flex-none">
+          <span className={labelCls}>ROLE</span>
+          <MenuSelect
+            ariaLabel="Role"
+            value={roleFilter}
+            onChange={setRoleFilter}
+            wrapperClassName="w-full sm:w-40"
+            options={[
+              { value: "all", label: "ALL ROLES" },
+              ...ROLES.map((r) => ({ value: r, label: r.toUpperCase(), imageUrl: roleIconUrl(r), bareImage: true, invertible: true })),
+            ]}
+          />
+        </div>
+        <div className="min-w-[140px] flex-1 sm:min-w-0 sm:flex-none">
           <span className={labelCls}>MAP</span>
           <MenuSelect
             ariaLabel="Map"
             value={mapFilter}
             onChange={setMapFilter}
-            wrapperClassName="w-40"
+            wrapperClassName="w-full sm:w-40"
             options={[{ value: "all", label: "ALL MAPS" }, ...mapOptions.map((m) => ({ value: m, label: m.toUpperCase() }))]}
           />
         </div>
-        <div className="ml-auto w-full sm:w-auto">
-          <span className={labelCls}>SEASON / ACT</span>
+        <div className="min-w-[140px] flex-1 sm:ml-auto sm:w-auto sm:min-w-0 sm:flex-none">
+          <span className={`${labelCls} sm:text-right`}>SEASON / ACT</span>
           <MenuSelect
             ariaLabel="Season / act"
             value={actFilter}
-            onChange={setActFilter}
-            wrapperClassName="w-full sm:w-52"
-            options={[{ value: "all", label: "ALL ACTS" }, ...seasonList.map((s) => ({ value: s.id, label: s.short.toUpperCase() }))]}
+            onChange={onActChange}
+            wrapperClassName="w-full sm:w-32"
+            options={[
+              ...(selectedActId ? [] : [{ value: "all", label: "ALL ACTS" }]),
+              ...seasonList.map((s) => ({ value: s.id, label: s.short.toUpperCase() })),
+            ]}
           />
         </div>
       </div>
@@ -518,10 +656,14 @@ export default function RecentGamesTab({
       {sharedEmpty ? (
         <div className="mt-5 border border-line bg-panel p-6 text-center">
           <p className="font-display text-sm sm:text-base leading-[1.6]">
-            {agentFilter !== "all" ? `NO GAMES ON ${agentFilter.toUpperCase()} IN THIS SCOPE` : "NO SHARED GAMES IN THIS SCOPE"}
+            {agentFilter !== "all"
+              ? `NO GAMES ON ${agentFilter.toUpperCase()} IN THIS SCOPE`
+              : roleFilter !== "all"
+                ? `NO ${roleFilter.toUpperCase()} GAMES IN THIS SCOPE`
+                : "NO SHARED GAMES IN THIS SCOPE"}
           </p>
           <p className="text-sm text-zinc-400 mt-2 max-w-md mx-auto">
-            {agentFilter !== "all" ? (
+            {agentFilter !== "all" || roleFilter !== "all" ? (
               <>Broaden the filters to see games on other agents.</>
             ) : (
               <>
@@ -559,8 +701,17 @@ export default function RecentGamesTab({
                       <span className="font-display text-xs leading-none">{dayLabel(date)}</span>
                       {agg && (
                         <span className="font-pixel text-lg leading-none tracking-widest text-zinc-400">
-                          {agg.games} {agg.games === 1 ? "GAME" : "GAMES"} ·{" "}
-                          <span className="text-[#35f2a6]">{agg.w}W</span>
+                          {agg.games} {agg.games === 1 ? "GAME" : "GAMES"}
+                          {agg.hasRr && (
+                            <>
+                              <span className="text-zinc-600"> · </span>
+                              <span className={agg.rr >= 0 ? "text-[#82dfae]" : "text-red-400"}>
+                                {agg.rr >= 0 ? `+${agg.rr}` : agg.rr} RR
+                              </span>
+                            </>
+                          )}
+                          <span className="text-zinc-600"> · </span>
+                          <span className="text-[#82dfae]">{agg.w}W</span>
                           <span className="text-zinc-600"> {"//"} </span>
                           <span className="text-red-400">{agg.l}L</span>
                         </span>
@@ -592,28 +743,30 @@ export default function RecentGamesTab({
                               setExpanded((prev) => (prev?.slot === slot && prev?.pi === pi ? null : { slot, pi }));
                               setDetailTab("scoreboard");
                             }}
-                            className="relative flex flex-wrap sm:flex-nowrap cursor-pointer items-center gap-x-2 gap-y-1.5 sm:gap-3 border-t border-line px-3 sm:px-4 py-2"
+                            className="group relative flex flex-wrap sm:flex-nowrap cursor-pointer items-center gap-x-2 gap-y-1.5 sm:gap-3 border-t border-line px-3 py-2 transition-colors hover:bg-white/[0.04]"
                             style={{
-                              background: g.won ? "rgba(53,242,166,0.055)" : "rgba(255,70,85,0.045)",
+                              background: g.won ? "rgba(130,223,174,0.06)" : "rgba(251,113,133,0.06)",
                               opacity: dim ? 0.18 : 1,
                             }}
                           >
                             <span
                               className="absolute inset-y-0 left-0 w-1"
-                              style={{ backgroundColor: g.won ? "#35f2a6" : "#ff4655" }}
+                              style={{ backgroundColor: g.won ? "#82dfae" : "#fb7185" }}
                             />
-                            {g.agentImageUrl ? (
-                              // eslint-disable-next-line @next/next/no-img-element
-                              <img
-                                src={imgSrc(pxAgents, g.agentName, g.agentImageUrl)}
-                                alt={g.agentName}
-                                className={`h-10 w-10 sm:h-16 sm:w-16 object-contain shrink-0 ${pxAgents.includes(agentSlug(g.agentName)) ? "" : "bg-ink border border-line"}`}
-                                loading="lazy"
-                              />
-                            ) : (
-                              <span className="h-10 w-10 sm:h-12 sm:w-12 bg-ink border border-line shrink-0" />
-                            )}
-                            <div className="min-w-0 flex-1 sm:flex-none sm:min-w-[150px]">
+                            <div className="flex w-14 shrink-0 justify-center sm:w-20">
+                              {g.agentImageUrl ? (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img
+                                  src={imgSrc(pxAgents, g.agentName, g.agentImageUrl)}
+                                  alt={g.agentName}
+                                  className={`h-11 w-11 sm:h-14 sm:w-14 object-contain shrink-0 transition-transform duration-150 group-hover:scale-110 ${pxAgents.includes(agentSlug(g.agentName)) ? "" : "bg-ink border border-line"}`}
+                                  loading="lazy"
+                                />
+                              ) : (
+                                <span className="h-11 w-11 sm:h-14 sm:w-14 bg-ink border border-line shrink-0" />
+                              )}
+                            </div>
+                            <div className="min-w-0 flex-1 sm:flex-none sm:w-[260px]">
                               <p className="flex min-w-0 items-center gap-2 font-pixel text-base sm:text-lg leading-none">
                                 <span className="min-w-0 truncate" style={{ color: p.color }}>
                                   {p.name}
@@ -623,61 +776,84 @@ export default function RecentGamesTab({
                                   {timeAgo(g.startedAt)} · {new Date(g.startedAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}
                                 </span>
                               </p>
-                              <p className="flex items-center gap-2 min-w-0">
+                              <p className="flex flex-wrap items-center gap-2 min-w-0">
                                 <span className="min-w-0 truncate font-pixel text-xl sm:text-2xl leading-none">{g.map}</span>
-                                {boardPos > 0 && <span className="shrink-0 font-pixel text-lg sm:text-xl leading-none text-pix">#{boardPos}</span>}
+                                {boardPos > 1 && (
+                                  <span className="shrink-0 font-pixel text-lg sm:text-xl leading-none text-pix">#{boardPos}</span>
+                                )}
+                                {(g.hasPerfDetail || boardPos === 1) && <InlineBadges g={g} mvp={boardPos === 1} />}
                               </p>
                             </div>
-                            <div className="order-last flex w-full min-w-0 items-center justify-between gap-2 sm:order-none sm:w-auto sm:flex-1 sm:gap-3">
-                              <div className="min-w-0 flex-1 sm:flex-none sm:w-14 text-right">
-                                <StatCol
-                                  label={g.perfScore != null ? "PERF" : "SCORE"}
-                                  value={g.perfScore != null ? Math.round(g.perfScore).toString() : g.score.toLocaleString()}
-                                  className="text-zinc-100"
-                                />
-                              </div>
-                              <div className="min-w-0 flex-1 sm:flex-none sm:w-10 text-right">
-                                <StatCol label="K/D" value={kd.toFixed(1)} className={kd >= 1 ? "text-[#35f2a6]" : "text-red-400"} />
-                              </div>
-                              <div className="block sm:hidden md:block min-w-0 flex-[1.7] md:flex-none md:w-[104px] text-right">
-                                <p className="font-pixel text-xs sm:text-base leading-none tracking-wide sm:tracking-widest text-zinc-500">K/D/A</p>
-                                <p className="whitespace-nowrap font-pixel text-sm sm:text-xl leading-tight tabular-nums text-zinc-100">
-                                  {g.kills}
-                                  <span className="hidden sm:inline"> </span>
-                                  <span className="text-zinc-600">/</span>
-                                  <span className="hidden sm:inline"> </span>
-                                  {g.deaths}
-                                  <span className="hidden sm:inline"> </span>
-                                  <span className="text-zinc-600">/</span>
-                                  <span className="hidden sm:inline"> </span>
-                                  {g.assists}
+                            {/* Mobile only: result at top-right of the row; wrapped stats line starts at K/D. */}
+                            <div className="ml-auto w-[60px] shrink-0 text-right sm:hidden">
+                              <p className="whitespace-nowrap font-pixel text-sm leading-none" style={{ color: g.won ? "#82dfae" : "#fb7185" }}>
+                                {g.won ? "VICTORY" : "DEFEAT"}
+                              </p>
+                              <p className="font-pixel text-base tabular-nums text-zinc-100">{g.roundScore.replace("-", " : ")}</p>
+                            </div>
+                            <div className="order-last flex w-full min-w-0 items-center justify-between gap-2 sm:order-none sm:w-auto sm:flex-1">
+                              <div className="hidden w-[60px] shrink-0 sm:block sm:w-20">
+                                <p className="whitespace-nowrap font-pixel text-sm leading-none sm:text-xl" style={{ color: g.won ? "#82dfae" : "#fb7185" }}>
+                                  {g.won ? "VICTORY" : "DEFEAT"}
                                 </p>
+                                <p className="font-pixel text-base tabular-nums text-zinc-100 sm:text-xl">{g.roundScore.replace("-", " : ")}</p>
+                              </div>
+                              <div className="w-10 shrink-0 text-right">
+                                <StatCol label="K/D" value={kd.toFixed(1)} className={kd >= 1 ? "text-[#82dfae]" : "text-red-400"} />
+                              </div>
+                              <div className="block sm:hidden md:block min-w-0 flex-[1.7] md:flex-none md:w-[124px]">
+                                <div className="grid grid-cols-[1.15rem_0.5rem_1.15rem_0.5rem_1.15rem] justify-end font-pixel text-xs sm:text-base leading-none tracking-wide text-zinc-500 sm:grid-cols-[2rem_0.75rem_2rem_0.75rem_2rem]">
+                                  <span className="text-center">K</span>
+                                  <span aria-hidden />
+                                  <span className="text-center">D</span>
+                                  <span aria-hidden />
+                                  <span className="text-center">A</span>
+                                </div>
+                                <div className="grid grid-cols-[1.15rem_0.5rem_1.15rem_0.5rem_1.15rem] justify-end whitespace-nowrap font-pixel text-sm sm:text-xl leading-tight tabular-nums text-zinc-100 sm:grid-cols-[2rem_0.75rem_2rem_0.75rem_2rem]">
+                                  <span className="text-center">{g.kills}</span>
+                                  <span className="text-center text-zinc-600">/</span>
+                                  <span className="text-center">{g.deaths}</span>
+                                  <span className="text-center text-zinc-600">/</span>
+                                  <span className="text-center">{g.assists}</span>
+                                </div>
                               </div>
                               <div className="block sm:hidden lg:block min-w-0 flex-1 lg:flex-none lg:w-12 text-right">
-                                <StatCol label="HS" value={`${Math.round(g.hsPct)}%`} className="text-zinc-100" />
+                                <StatCol label="HS%" value={`${Math.round(g.hsPct)}`} className="text-zinc-100" />
                               </div>
                               <div className="hidden lg:block lg:w-12 lg:shrink-0 text-right">
-                                <p className="font-pixel text-xs sm:text-base leading-none tracking-wide sm:tracking-widest text-zinc-500">DDΔ</p>
-                                <p className="font-pixel text-base sm:text-xl leading-tight tabular-nums text-zinc-100">{`${dd >= 0 ? "+" : ""}${Math.round(dd)}`}</p>
+                                <StatCol label="DDΔ" value={`${dd >= 0 ? "+" : ""}${Math.round(dd)}`} className="text-zinc-100" />
                               </div>
                               <div className="min-w-0 flex-1 sm:flex-none sm:w-10 text-right">
                                 <StatCol label="ACS" value={Math.round(g.acs).toString()} className="text-zinc-100" />
                               </div>
-                              <div className="min-w-0 flex-1 sm:flex-none sm:w-12 text-right">
+                              <div className="min-w-0 flex-1 sm:flex-none sm:w-10 text-right">
                                 <p className="font-pixel text-xs sm:text-base leading-none tracking-wide sm:tracking-widest text-zinc-500">RANK</p>
-                                {g.tierIconUrl ? (
-                                  // eslint-disable-next-line @next/next/no-img-element
-                                  <img src={g.tierIconUrl} alt="" className="ml-auto h-5 w-5 sm:h-6 sm:w-6 object-contain" loading="lazy" />
-                                ) : (
-                                  <p className="font-pixel text-base sm:text-xl leading-tight text-zinc-600">—</p>
-                                )}
+                                <div className="flex h-5 items-center justify-end sm:h-7">
+                                  {g.tierIconUrl ? (
+                                    // eslint-disable-next-line @next/next/no-img-element
+                                    <img src={g.tierIconUrl} alt="" className="h-5 w-5 sm:h-6 sm:w-6 object-contain" loading="lazy" />
+                                  ) : (
+                                    <p className="font-pixel text-base sm:text-xl leading-tight text-zinc-600">—</p>
+                                  )}
+                                </div>
                               </div>
-                            </div>
-                            <div className="ml-auto sm:ml-4 w-[60px] sm:w-28 shrink-0 text-right">
-                              <p className="font-pixel text-sm sm:text-xl leading-none whitespace-nowrap" style={{ color: g.won ? "#35f2a6" : "#ff4655" }}>
-                                {g.won ? "VICTORY" : "DEFEAT"}
-                              </p>
-                              <p className="font-pixel text-base sm:text-xl tabular-nums text-zinc-100">{g.roundScore.replace("-", " : ")}</p>
+                              <div className="min-w-0 flex-1 sm:flex-none sm:w-[72px] text-right">
+                                <StatCol
+                                  label={g.perfScore != null ? "PERF" : "SCORE"}
+                                  value={g.perfScore != null ? Math.round(g.perfScore).toString() : g.score.toLocaleString()}
+                                  className="text-zinc-100"
+                                  suffix={
+                                    g.rrChange !== null ? (
+                                      <span
+                                        className={`ml-1 align-top text-[10px] sm:text-xs ${g.rrChange >= 0 ? "text-[#82dfae]" : "text-red-400"}`}
+                                        title={g.rrAfter !== null ? `${g.rrAfter} RR` : undefined}
+                                      >
+                                        {g.rrChange >= 0 ? `+${g.rrChange}` : g.rrChange}
+                                      </span>
+                                    ) : undefined
+                                  }
+                                />
+                              </div>
                             </div>
                           </div>
                         );
@@ -716,13 +892,12 @@ export default function RecentGamesTab({
                             {label}
                           </button>
                         ))}
+                        {board?.durationMs ? (
+                          <span className="ml-auto pb-2 font-pixel text-base sm:text-lg leading-none text-zinc-500">
+                            {Math.floor(board.durationMs / 60000)}:{String(Math.floor((board.durationMs % 60000) / 1000)).padStart(2, "0")}
+                          </span>
+                        ) : null}
                       </div>
-                      {board?.durationMs ? (
-                        <p className="px-4 pt-3 font-pixel text-base sm:text-lg leading-none text-zinc-500">
-                          {Math.floor(board.durationMs / 60000)}:{String(Math.floor((board.durationMs % 60000) / 1000)).padStart(2, "0")} · {panelGame.date} ·{" "}
-                          {new Date(panelGame.startedAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}
-                        </p>
-                      ) : null}
                       {detailTab === "scoreboard" ? (
                         board ? (
                           <div className="px-4 pb-4 pt-3" onClick={(e) => e.stopPropagation()} title={`Game ID: ${board.matchId}`}>
@@ -736,7 +911,7 @@ export default function RecentGamesTab({
                                 .map((team, ti) => (
                                 <div key={ti} className="border-[3px] border-line bg-panel p-3" style={{ opacity: team.won ? 1 : 0.8 }}>
                                   <div className="flex items-baseline justify-between gap-2 mb-2">
-                                    <p className="font-pixel text-lg sm:text-xl leading-none" style={{ color: team.won ? "#35f2a6" : "#ff4655" }}>
+                                    <p className="font-pixel text-lg sm:text-xl leading-none" style={{ color: team.won ? "#82dfae" : "#fb7185" }}>
                                       {team.won ? "VICTORY" : "DEFEAT"}
                                     </p>
                                     <span className="flex shrink-0 items-center gap-1.5 font-pixel text-base sm:text-lg leading-none text-zinc-400">
@@ -747,11 +922,10 @@ export default function RecentGamesTab({
                                       {team.avgTierName ? `AVG ${team.avgTierName.toUpperCase()}` : ""}
                                     </span>
                                   </div>
-                                  <div className="grid grid-cols-[18px_28px_minmax(0,1fr)_50px_56px_30px] sm:grid-cols-[28px_44px_minmax(0,1fr)_36px_52px_88px_44px] items-center gap-1 sm:gap-2 px-1.5 pb-1.5 font-pixel text-sm sm:text-base leading-none tracking-normal sm:tracking-widest text-zinc-500">
+                                  <div className="grid grid-cols-[20px_32px_minmax(0,1fr)_52px_76px_36px] sm:grid-cols-[24px_36px_minmax(0,1fr)_56px_88px_40px] items-center gap-1 sm:gap-2 py-1.5 pl-3 pr-1.5 font-pixel text-sm sm:text-base leading-none tracking-normal text-zinc-500">
                                     <span>#</span>
                                     <span>AGENT</span>
                                     <span className="min-w-0 truncate">PLAYER</span>
-                                    <span className="hidden sm:block">RANK</span>
                                     <span className="text-right">PERF</span>
                                     <span className="text-right">K/D/A</span>
                                     <span className="text-right">ACS</span>
@@ -763,7 +937,7 @@ export default function RecentGamesTab({
                                         <li
                                           key={si}
                                           title={`Game ID: ${board.matchId}`}
-                                          className={`relative grid grid-cols-[18px_28px_minmax(0,1fr)_50px_56px_30px] sm:grid-cols-[28px_44px_minmax(0,1fr)_36px_52px_88px_44px] items-center gap-1 sm:gap-2 rounded py-1 pl-3 pr-1.5 ${comparedIdx >= 0 ? "bg-white/5 font-bold" : ""}`}
+                                          className={`group relative grid grid-cols-[20px_32px_minmax(0,1fr)_52px_76px_36px] sm:grid-cols-[24px_36px_minmax(0,1fr)_56px_88px_40px] items-center gap-1 sm:gap-2 rounded py-1 pl-3 pr-1.5 transition-colors hover:bg-white/[0.04] ${comparedIdx >= 0 ? "bg-white/5 font-bold" : ""}`}
                                         >
                                           {comparedIdx >= 0 && (
                                             <span
@@ -774,23 +948,26 @@ export default function RecentGamesTab({
                                           <span className="font-pixel text-sm sm:text-base text-zinc-500">{boardPosByPlayer.get(sp)}</span>
                                           {sp.agentImageUrl ? (
                                             // eslint-disable-next-line @next/next/no-img-element
-                                            <img src={imgSrc(pxAgents, sp.agentName, sp.agentImageUrl)} alt={sp.agentName} className={`h-6 w-6 sm:h-7 sm:w-7 object-contain shrink-0 ${pxAgents.includes(agentSlug(sp.agentName)) ? "" : "bg-ink"}`} loading="lazy" />
+                                            <img src={imgSrc(pxAgents, sp.agentName, sp.agentImageUrl)} alt={sp.agentName} className={`h-6 w-6 sm:h-7 sm:w-7 object-contain shrink-0 transition-transform duration-150 group-hover:scale-110 ${pxAgents.includes(agentSlug(sp.agentName)) ? "" : "bg-ink"}`} loading="lazy" />
                                           ) : (
                                             <span className="h-7 w-7 rounded-full bg-ink border border-line shrink-0" />
                                           )}
-                                          <Link
-                                            href={`/result?p=${encodeURIComponent(sp.tag ? `${sp.name}#${sp.tag}` : sp.name)}&window=act`}
-                                            className="min-w-0 truncate hover:text-zinc-100 hover:underline underline-offset-2"
-                                            title={`Game ID: ${board.matchId} — view ${sp.name}'s profile`}
-                                          >
-                                            {sp.name}
-                                          </Link>
-                                          {sp.tierIconUrl ? (
-                                            // eslint-disable-next-line @next/next/no-img-element
-                                            <img src={sp.tierIconUrl} alt="" className="hidden sm:block h-5 w-5 shrink-0" loading="lazy" />
-                                          ) : (
-                                            <span className="hidden sm:block h-5 w-5 shrink-0" />
-                                          )}
+                                          <span className="flex min-w-0 items-center gap-1">
+                                            {si === 0 && (
+                                              <BadgeImg src="/badges/set/mvp-crown.png" alt="Team MVP" tip="Team MVP" sizeClass="h-4 w-4" />
+                                            )}
+                                            <a
+                                              href={`/result?p=${encodeURIComponent(sp.tag ? `${sp.name}#${sp.tag}` : sp.name)}`}
+                                              className="min-w-0 truncate hover:text-zinc-100 hover:underline underline-offset-2"
+                                              title={`Game ID: ${board.matchId} — view ${sp.name}'s profile`}
+                                            >
+                                              {sp.name}
+                                            </a>
+                                            {sp.tierIconUrl && (
+                                              // eslint-disable-next-line @next/next/no-img-element
+                                              <img src={sp.tierIconUrl} alt="" className="h-4 w-4 shrink-0 object-contain" loading="lazy" />
+                                            )}
+                                          </span>
                                           <span className="text-right tabular-nums text-zinc-100">
                                             {sp.perfScore != null ? Math.round(sp.perfScore) : sp.combatScore.toLocaleString()}
                                           </span>
@@ -816,14 +993,33 @@ export default function RecentGamesTab({
                             const g = gamesAtSlot[pi];
                             if (!g) return null;
                             return (
-                              <p key={pi} className="font-pixel text-lg leading-tight">
-                                <span style={{ color: p.color }}>{p.label}</span>{" "}
-                                <span className="text-zinc-400">
-                                  · {g.agentName} on {g.map} · rounds {g.roundScore} · {g.kills}/{g.deaths}/{g.assists}
-                                  {g.hasPerfDetail && g.firstBloods > 0 ? ` · ${g.firstBloods} first bloods` : ""}
-                                  {g.perfGrade ? ` · grade ${g.perfGrade}` : ""}
-                                </span>
-                              </p>
+                              <div key={pi}>
+                                <p className="font-pixel text-lg leading-tight">
+                                  <span style={{ color: p.color }}>{p.label}</span>{" "}
+                                  <span className="text-zinc-400">
+                                    · {g.agentName} on {g.map} · rounds {g.roundScore} · {g.kills}/{g.deaths}/{g.assists}
+                                    {g.hasPerfDetail && g.firstBloods > 0 ? ` · ${g.firstBloods} first bloods` : ""}
+                                    {g.perfGrade ? ` · grade ${g.perfGrade}` : ""}
+                                  </span>
+                                </p>
+                                {g.roundLines.length > 0 && (
+                                  <div className="mt-1.5 flex flex-wrap gap-1" aria-label={`Rounds for ${p.label}`}>
+                                    {g.roundLines.map((r, ri) => (
+                                      <span
+                                        key={ri}
+                                        title={`Round ${ri + 1}: ${r.kills} kill${r.kills === 1 ? "" : "s"} — ${r.won ? "won" : "lost"}`}
+                                        className={`flex h-6 w-6 items-center justify-center border font-pixel text-xs leading-none tabular-nums ${
+                                          r.won
+                                            ? "border-[#82dfae]/60 bg-[#82dfae]/10 text-[#82dfae]"
+                                            : "border-[#fb7185]/60 bg-[#fb7185]/10 text-[#fb7185]"
+                                        } ${r.kills >= 3 ? "font-bold opacity-100" : "opacity-75"}`}
+                                      >
+                                        {r.kills}
+                                      </span>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
                             );
                           })}
                         </div>

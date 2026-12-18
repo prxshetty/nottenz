@@ -1,5 +1,3 @@
-export type WindowKey = "act" | "20" | "50";
-
 export interface RiotId {
   name: string;
   tag: string;
@@ -116,6 +114,27 @@ export interface AgentSummary {
   seasons: AgentSeasonSplit[];
 }
 
+export interface MatchTags {
+  /** Rounds with exactly 3 kills. */
+  triples: number;
+  /** Rounds with exactly 4 kills. */
+  quads: number;
+  /** Rounds with 5+ kills (ACE). */
+  aces: number;
+  /** Won rounds where the player was last alive, keyed by enemies faced (1-5). */
+  clutches: Record<number, number>;
+  /** Lost 1v1s where the player was last alive but the round was lost. */
+  clutchLost1v1: number;
+}
+
+export const EMPTY_MATCH_TAGS: MatchTags = { triples: 0, quads: 0, aces: 0, clutches: {}, clutchLost1v1: 0 };
+
+export interface RoundLine {
+  kills: number;
+  /** Did the player's team win this round? */
+  won: boolean;
+}
+
 export interface RecentGame {
   id: string;
   date: string;
@@ -136,6 +155,14 @@ export interface RecentGame {
   /** Rank tier id at match time + crest URL, when known. */
   tier: number | null;
   tierIconUrl: string | null;
+  /** RR gained/lost for this competitive match (Henrik MMR history), when known. */
+  rrChange: number | null;
+  /** RR in tier after this match, when known. */
+  rrAfter: number | null;
+  /** Highlight tags derived from round/kill detail (v4), when fetched. */
+  tags: MatchTags;
+  /** Per-round kills + outcome (v4), when fetched. */
+  roundLines: RoundLine[];
   map: string;
   agentName: string;
   agentUuid: string | null;
@@ -200,7 +227,10 @@ export interface PlayerWindowStats {
   region: string;
   accountLevel: number;
   rank: RankInfo | null;
-  windowLabel: string;
+  /** Selected act season id for this comparison. */
+  actSeasonId: string;
+  /** Human label for the selected act (season short). */
+  actLabel: string;
   matches: number;
   wins: number;
   losses: number;
