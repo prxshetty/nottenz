@@ -13,7 +13,14 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${pressStart.variable} ${vt323.variable} ${inter.variable}`}>
+    <html lang="en" suppressHydrationWarning className={`${pressStart.variable} ${vt323.variable} ${inter.variable}`}>
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var t=null;try{t=localStorage.getItem("nottenz-theme")}catch(e){}if(t==="light"||(t==null&&window.matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.dataset.theme="light"}catch(e){}})()`,
+          }}
+        />
+      </head>
       <body className="min-h-screen bg-ink text-zinc-100 antialiased">{children}</body>
     </html>
   );

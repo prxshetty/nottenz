@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import RoleLoader from "@/components/RoleLoader";
 import { JUDGES, type JudgePayload } from "@/lib/judges";
 import type { JudgeResult } from "@/lib/nvidia";
 
@@ -121,7 +122,7 @@ export default function JudgesSection({ payload }: { payload: JudgePayload }) {
 
               {st.status === "waiting" && (
                 <div className="mt-2 flex flex-col items-center gap-1.5 py-3 text-center">
-                  <div className="sprite-loader-xs" aria-hidden />
+                  <RoleLoader size={44} />
                   <p className="font-pixel text-xl leading-none text-zinc-500">Deliberating…</p>
                 </div>
               )}
@@ -133,7 +134,7 @@ export default function JudgesSection({ payload }: { payload: JudgePayload }) {
               {st.status === "done" && (
                 <div className="mt-4">
                   {st.result.winner && (
-                    <p className="inline-block bg-pix text-[#101018] font-pixel text-lg tracking-widest px-2.5 py-0.5 mb-3">
+                    <p className="on-pix inline-block bg-pix font-pixel text-lg tracking-widest px-2.5 py-0.5 mb-3">
                       PICK: {st.result.winner.toUpperCase()}
                     </p>
                   )}

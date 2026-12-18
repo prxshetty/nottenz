@@ -1,15 +1,49 @@
 @import "tailwindcss";
 
+/* 0 = dark, 1 = light. Registered so the scalar can transition; every
+   color token below is mixed from it to keep the mid-transition hue
+   instead of washing out through sRGB grey. */
+@property --theme-t {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+html {
+  --theme-t: 0;
+  color-scheme: dark;
+}
+html[data-theme="light"] {
+  --theme-t: 1;
+  color-scheme: light;
+}
+html.theme-transition {
+  transition: --theme-t 250ms ease-out;
+}
+/* Tailwind transition utilities would chase the animated tokens frame by
+   frame; let the token transition drive the colors directly. */
+html.theme-transition *:not(.home-bg-day) {
+  transition-duration: 0s !important;
+}
+
 @theme {
   /* Dark mode (default): deep navy + soft sky accent, matte pixel
      shadows, no glow. Sky (pix) stays clear of the mint-wins /
      coral-losses status colors. */
-  --color-valorant: #f95d72;
+  --color-valorant: #ff4655;
   --color-pix: #93b4e8;
   --color-ice: #d3e2f5;
   --color-ink: #131b2a;
   --color-panel: #1c2942;
   --color-line: #3d5176;
+  --color-win: #82dfae;
+  --color-lose: #fb7185;
+  --color-gold: #e8b64c;
+  --color-strip: #d7e7f7;
+  --player-1: #b49ce0;
+  --player-2: #7fb3d5;
+  --player-3: #e89b5a;
+  --player-4: #d98cb3;
+  --player-5: #e8cf7a;
   --shadow-px: #0b111e;
   --font-display: var(--font-press), monospace;
   --font-pixel: var(--font-vt323), monospace;
@@ -104,67 +138,153 @@ details[open] .chev {
 
 body {
   background-color: var(--color-ink);
-  color: #eaf2fd;
+  color: var(--color-zinc-100);
   font-family: var(--font-body);
 }
 
-/* Dark mode (default): blue-tinted zinc ramp so text matches the navy
-   surfaces (all zinc utilities read these vars). */
-html:not([data-theme="light"]) {
-  --color-zinc-50: #f5f9ff;
-  --color-zinc-100: #eaf2fd;
-  --color-zinc-200: #d3e3f8;
-  --color-zinc-300: #b3cbe9;
-  --color-zinc-400: #8fb0d9;
-  --color-zinc-500: #6f92c4;
-  --color-zinc-600: #5574a3;
-  --color-zinc-700: #425b80;
-  --color-zinc-800: #33465f;
-  --color-zinc-900: #26344a;
-  --color-zinc-950: #1a2436;
+/* Theme tokens: light palette first (weight --theme-t), dark palette
+   second. At rest the endpoints match the light/dark values exactly. */
+html:root {
+  --color-valorant: color-mix(in oklab, #d92b3a calc(var(--theme-t) * 100%), #ff4655);
+  --color-pix: color-mix(in oklab, #1d5fc4 calc(var(--theme-t) * 100%), #93b4e8);
+  --color-ice: color-mix(in oklab, #1d2c46 calc(var(--theme-t) * 100%), #d3e2f5);
+  --color-ink: color-mix(in oklab, #e6eff7 calc(var(--theme-t) * 100%), #131b2a);
+  --color-panel: color-mix(in oklab, #f6f9fd calc(var(--theme-t) * 100%), #1c2942);
+  --color-line: color-mix(in oklab, #7591b9 calc(var(--theme-t) * 100%), #3d5176);
+  --color-win: color-mix(in oklab, #0a7a44 calc(var(--theme-t) * 100%), #82dfae);
+  --color-lose: color-mix(in oklab, #c81e3a calc(var(--theme-t) * 100%), #fb7185);
+  --color-gold: color-mix(in oklab, #96690a calc(var(--theme-t) * 100%), #e8b64c);
+  --color-strip: color-mix(in oklab, #1d2c46 calc(var(--theme-t) * 100%), #d7e7f7);
+  --player-1: color-mix(in oklab, #6d4bc4 calc(var(--theme-t) * 100%), #b49ce0);
+  --player-2: color-mix(in oklab, #2f6fb4 calc(var(--theme-t) * 100%), #7fb3d5);
+  --player-3: color-mix(in oklab, #c2621a calc(var(--theme-t) * 100%), #e89b5a);
+  --player-4: color-mix(in oklab, #c24a7a calc(var(--theme-t) * 100%), #d98cb3);
+  --player-5: color-mix(in oklab, #96690a calc(var(--theme-t) * 100%), #e8cf7a);
+  --shadow-px: color-mix(in oklab, #1d2c46 calc(var(--theme-t) * 100%), #0b111e);
+  --color-zinc-50: color-mix(in oklab, #0d1522 calc(var(--theme-t) * 100%), #f5f9ff);
+  --color-zinc-100: color-mix(in oklab, #182437 calc(var(--theme-t) * 100%), #eaf2fd);
+  --color-zinc-200: color-mix(in oklab, #2b3c55 calc(var(--theme-t) * 100%), #d3e3f8);
+  --color-zinc-300: color-mix(in oklab, #41556f calc(var(--theme-t) * 100%), #b3cbe9);
+  --color-zinc-400: color-mix(in oklab, #55697f calc(var(--theme-t) * 100%), #8fb0d9);
+  --color-zinc-500: color-mix(in oklab, #5f728c calc(var(--theme-t) * 100%), #6f92c4);
+  --color-zinc-600: color-mix(in oklab, #677f9c calc(var(--theme-t) * 100%), #5574a3);
+  --color-zinc-700: color-mix(in oklab, #8ca2bb calc(var(--theme-t) * 100%), #425b80);
+  --color-zinc-800: color-mix(in oklab, #b6c7dd calc(var(--theme-t) * 100%), #33465f);
+  --color-zinc-900: color-mix(in oklab, #d7e3f2 calc(var(--theme-t) * 100%), #26344a);
+  --color-zinc-950: color-mix(in oklab, #e8eff8 calc(var(--theme-t) * 100%), #1a2436);
 }
-
-/* Light mode: remap surface tokens and invert the zinc text ramp (all zinc
-   utilities read these vars, so one block re-themes the whole app). */
-html[data-theme="light"] {
-  --color-valorant: #ff4655;
-  --color-pix: #45b5be;
-  --color-ink: #e9e6df;
-  --color-panel: #f7f5f0;
-  --color-line: #c6c0b2;
-  --color-ice: #22303a;
-  --shadow-px: #101018;
-  --color-zinc-50: #18181b;
-  --color-zinc-100: #27272a;
-  --color-zinc-200: #3f3f46;
-  --color-zinc-300: #52525b;
-  --color-zinc-400: #6d6d76;
-  --color-zinc-500: #84848e;
-  --color-zinc-600: #a1a1aa;
-  --color-zinc-700: #c4c4cb;
-  --color-zinc-800: #d9d9de;
-  --color-zinc-900: #ececf0;
-  --color-zinc-950: #f4f4f5;
+/* Text on saturated light-mode fills (player badge, pix pill, strip). */
+.place-text,
+.on-pix,
+.strip-text {
+  color: color-mix(in oklab, #fff calc(var(--theme-t) * 100%), #101018);
 }
-html[data-theme="light"] body {
-  color: #27272a;
+/* Backdrop swaps to the blue day variant in light mode (crossfade).
+   The night layer stays opaque underneath; only the day layer fades. */
+.home-bg,
+.home-bg-day {
+  transform: translate(calc(var(--px, 0) * -14px), calc(var(--py, 0) * -9px)) scale(1.08);
+}
+.home-bg {
+  background-color: #131b2a;
+}
+.home-bg-day {
+  background-color: #e6eff7;
+  transition: opacity 650ms ease-in-out;
+}
+html:not([data-theme="light"]) .home-bg-day {
+  opacity: 0;
+}
+.home-snow {
+  /* No scale here (unlike the backdrop): scaling about the centre pushes
+     the canvas bottom — where accumulated snow is drawn — off-screen. */
+  transform: translate(calc(var(--px, 0) * 7px), calc(var(--py, 0) * 5px));
+}
+@media (prefers-reduced-motion: reduce) {
+  html.theme-transition {
+    transition: none;
+  }
+  .home-bg-day {
+    transition: none;
+  }
+  .home-bg,
+  .home-bg-day,
+  .home-snow {
+    transform: none;
+  }
+}
+/* Sun/moon swap on theme change (bodies anchored at screen centre):
+   to light — horizon cycle: moon sets down-right behind the skyline,
+   sun rises up from behind the left buildings. To dark — apex cycle:
+   sun exits up through top-centre, moon glides in along the same line.
+   Animations only run under .cel-anim (added after first toggle). */
+.cel-moon,
+.cel-sun {
+  outline: none;
+}
+.cel-moon:focus-visible,
+.cel-sun:focus-visible {
+  outline: 3px solid var(--color-pix);
+  outline-offset: 4px;
+}
+.cel-moon {
+  transform: translateX(calc(-50% + 36vw));
+  opacity: 1;
+}
+.cel-sun {
+  transform: translate(calc(-50% + 0vw), -85vh);
+  opacity: 0;
+}
+html[data-theme="light"] .cel-moon {
+  transform: translate(calc(-50% + 78vw), 34vh);
+  opacity: 0;
+}
+html[data-theme="light"] .cel-sun {
+  transform: translateX(calc(-50% - 36vw));
+  opacity: 1;
+}
+html[data-theme="light"] .cel-anim .cel-moon {
+  animation: cel-moon-out 1.25s ease-in-out both;
+}
+html[data-theme="light"] .cel-anim .cel-sun {
+  animation: cel-sun-in 1.25s ease-in-out 0.5s backwards;
+}
+html:not([data-theme="light"]) .cel-anim .cel-sun {
+  animation: cel-sun-up 1.2s ease-in-out both;
+}
+html:not([data-theme="light"]) .cel-anim .cel-moon {
+  animation: cel-moon-in 1.25s ease-in-out 0.55s backwards;
+}
+@keyframes cel-moon-out {
+  0% { transform: translate(calc(-50% + 36vw), 0); opacity: 1; }
+  100% { transform: translate(calc(-50% + 78vw), 34vh); opacity: 0; }
+}
+@keyframes cel-sun-in {
+  0% { transform: translate(calc(-50% - 52vw), 30vh); opacity: 0; }
+  100% { transform: translate(calc(-50% - 36vw), 0); opacity: 1; }
+}
+@keyframes cel-sun-up {
+  0% { transform: translate(calc(-50% - 36vw), 0); opacity: 1; }
+  100% { transform: translate(calc(-50% + 0vw), -85vh); opacity: 0; }
+}
+@keyframes cel-moon-in {
+  0% { transform: translate(calc(-50% + 0vw), -85vh); opacity: 0; }
+  100% { transform: translate(calc(-50% + 36vw), 0); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cel-anim .cel-moon,
+  .cel-anim .cel-sun {
+    animation: none;
+  }
 }
 /* Form chips: soft plum tiles by default, soft tints in light mode. */
 .chip-w {
-  background-color: #1e3d2f;
-  color: #8fe3bb;
+  background-color: color-mix(in oklab, #c9f2dd calc(var(--theme-t) * 100%), #1e3d2f);
+  color: color-mix(in oklab, #067a4a calc(var(--theme-t) * 100%), #8fe3bb);
 }
 .chip-l {
-  background-color: #40202e;
-  color: #fda4af;
-}
-html[data-theme="light"] .chip-w {
-  background-color: #c9f2dd;
-  color: #067a4a;
-}
-html[data-theme="light"] .chip-l {
-  background-color: #fbd9de;
-  color: #c01e33;
+  background-color: color-mix(in oklab, #fbd9de calc(var(--theme-t) * 100%), #40202e);
+  color: color-mix(in oklab, #c01e33 calc(var(--theme-t) * 100%), #fda4af);
 }
 
 .font-display {
@@ -191,57 +311,15 @@ html[data-theme="light"] .chip-l {
   .animate-breathe {
     animation: none;
   }
-  .sprite-loader {
+  .role-loader-icon {
     animation: none;
   }
 }
 
-.sprite-loader {
-  width: 91px;
-  height: 180px;
-  background-image: url("/viper-sprite.webp");
-  background-size: 728px 180px;
-  background-repeat: no-repeat;
-  image-rendering: pixelated;
-  animation: viper-sprite 0.9s steps(8) infinite;
+.role-loader-icon {
+  animation: role-pop 0.22s steps(3) both;
 }
-@keyframes viper-sprite {
-  from { background-position-x: 0; }
-  to { background-position-x: -728px; }
-}
-
-.sprite-loader-sm {
-  width: 46px;
-  height: 90px;
-  background-image: url("/viper-sprite.webp");
-  background-size: 364px 90px;
-  background-repeat: no-repeat;
-  image-rendering: pixelated;
-  animation: viper-sprite-sm 0.9s steps(8) infinite;
-}
-@keyframes viper-sprite-sm {
-  from { background-position-x: 0; }
-  to { background-position-x: -364px; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .sprite-loader-sm {
-    animation: none;
-  }
-  .sprite-loader-xs {
-    animation: none;
-  }
-}
-
-.sprite-loader-xs {
-  width: 32px;
-  height: 64px;
-  background-image: url("/viper-sprite.webp");
-  background-size: 256px 64px;
-  background-repeat: no-repeat;
-  image-rendering: pixelated;
-  animation: viper-sprite-xs 0.9s steps(8) infinite;
-}
-@keyframes viper-sprite-xs {
-  from { background-position-x: 0; }
-  to { background-position-x: -256px; }
+@keyframes role-pop {
+  from { transform: scale(0.75); opacity: 0.35; }
+  to { transform: scale(1); opacity: 1; }
 }

@@ -54,7 +54,7 @@ function BadgeImg({
   alt,
   tip,
   count,
-  countClass = "text-[#e8b64c]",
+  countClass = "text-gold",
   sizeClass = "h-6 w-6 sm:h-7 sm:w-7",
 }: {
   src: string;
@@ -167,9 +167,9 @@ function TrendChart({
         const yy = y(val);
         return (
           <g key={t}>
-            <line x1={ML} x2={W - MR} y1={yy} y2={yy} stroke="#26262a" strokeWidth="1" />
+            <line x1={ML} x2={W - MR} y1={yy} y2={yy} style={{ stroke: "var(--color-line)" }} strokeWidth="1" />
             {t !== 0.5 && (
-              <text x={ML - 6} y={yy + 3} textAnchor="end" fontSize="10" fill="#71717a">
+              <text x={ML - 6} y={yy + 3} textAnchor="end" fontSize="10" style={{ fill: "var(--color-zinc-500)" }}>
                 {fmtMetric(val, metric)}
               </text>
             )}
@@ -178,7 +178,7 @@ function TrendChart({
       })}
       {Array.from({ length: 10 }, (_, i) =>
         i === 0 || i === 9 ? (
-          <text key={i} x={x(i)} y={H - 8} textAnchor={i === 0 ? "start" : "end"} fontSize="10" fill="#52525b">
+          <text key={i} x={x(i)} y={H - 8} textAnchor={i === 0 ? "start" : "end"} fontSize="10" style={{ fill: "var(--color-zinc-600)" }}>
             {i === 0 ? "oldest" : "latest"}
           </text>
         ) : null,
@@ -190,9 +190,9 @@ function TrendChart({
         const dim = isolated.size > 0 && !isolated.has(pi);
         return (
           <g key={pi} opacity={dim ? 0.1 : 1} style={{ transition: "opacity 200ms" }}>
-            <polyline points={points} fill="none" stroke={p.color} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
+            <polyline points={points} fill="none" style={{ stroke: p.color }} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
             {pts.map((g, idx) => (
-              <circle key={idx} cx={slotX(idx)} cy={y(metricValue(g, metric))} r="3" fill={p.color} />
+              <circle key={idx} cx={slotX(idx)} cy={y(metricValue(g, metric))} r="3" style={{ fill: p.color }} />
             ))}
           </g>
         );
@@ -705,15 +705,15 @@ export default function RecentGamesTab({
                           {agg.hasRr && (
                             <>
                               <span className="text-zinc-600"> · </span>
-                              <span className={agg.rr >= 0 ? "text-[#82dfae]" : "text-red-400"}>
+                              <span className={agg.rr >= 0 ? "text-win" : "text-lose"}>
                                 {agg.rr >= 0 ? `+${agg.rr}` : agg.rr} RR
                               </span>
                             </>
                           )}
                           <span className="text-zinc-600"> · </span>
-                          <span className="text-[#82dfae]">{agg.w}W</span>
+                          <span className="text-win">{agg.w}W</span>
                           <span className="text-zinc-600"> {"//"} </span>
-                          <span className="text-red-400">{agg.l}L</span>
+                          <span className="text-lose">{agg.l}L</span>
                         </span>
                       )}
                     </div>
@@ -743,15 +743,15 @@ export default function RecentGamesTab({
                               setExpanded((prev) => (prev?.slot === slot && prev?.pi === pi ? null : { slot, pi }));
                               setDetailTab("scoreboard");
                             }}
-                            className="group relative flex flex-wrap sm:flex-nowrap cursor-pointer items-center gap-x-2 gap-y-1.5 sm:gap-3 border-t border-line px-3 py-2 transition-colors hover:bg-white/[0.04]"
+                            className="group relative flex flex-wrap sm:flex-nowrap cursor-pointer items-center gap-x-2 gap-y-1.5 sm:gap-3 border-t border-line px-3 py-2 transition-colors hover:bg-ink/50"
                             style={{
-                              background: g.won ? "rgba(130,223,174,0.06)" : "rgba(251,113,133,0.06)",
+                              background: g.won ? "color-mix(in srgb, var(--color-win) 7%, transparent)" : "color-mix(in srgb, var(--color-lose) 7%, transparent)",
                               opacity: dim ? 0.18 : 1,
                             }}
                           >
                             <span
                               className="absolute inset-y-0 left-0 w-1"
-                              style={{ backgroundColor: g.won ? "#82dfae" : "#fb7185" }}
+                              style={{ backgroundColor: g.won ? "var(--color-win)" : "var(--color-lose)" }}
                             />
                             <div className="flex w-14 shrink-0 justify-center sm:w-20">
                               {g.agentImageUrl ? (
@@ -786,20 +786,20 @@ export default function RecentGamesTab({
                             </div>
                             {/* Mobile only: result at top-right of the row; wrapped stats line starts at K/D. */}
                             <div className="ml-auto w-[60px] shrink-0 text-right sm:hidden">
-                              <p className="whitespace-nowrap font-pixel text-sm leading-none" style={{ color: g.won ? "#82dfae" : "#fb7185" }}>
+                              <p className="whitespace-nowrap font-pixel text-sm leading-none" style={{ color: g.won ? "var(--color-win)" : "var(--color-lose)" }}>
                                 {g.won ? "VICTORY" : "DEFEAT"}
                               </p>
                               <p className="font-pixel text-base tabular-nums text-zinc-100">{g.roundScore.replace("-", " : ")}</p>
                             </div>
                             <div className="order-last flex w-full min-w-0 items-center justify-between gap-2 sm:order-none sm:w-auto sm:flex-1">
                               <div className="hidden w-[60px] shrink-0 sm:block sm:w-20">
-                                <p className="whitespace-nowrap font-pixel text-sm leading-none sm:text-xl" style={{ color: g.won ? "#82dfae" : "#fb7185" }}>
+                                <p className="whitespace-nowrap font-pixel text-sm leading-none sm:text-xl" style={{ color: g.won ? "var(--color-win)" : "var(--color-lose)" }}>
                                   {g.won ? "VICTORY" : "DEFEAT"}
                                 </p>
                                 <p className="font-pixel text-base tabular-nums text-zinc-100 sm:text-xl">{g.roundScore.replace("-", " : ")}</p>
                               </div>
                               <div className="w-10 shrink-0 text-right">
-                                <StatCol label="K/D" value={kd.toFixed(1)} className={kd >= 1 ? "text-[#82dfae]" : "text-red-400"} />
+                                <StatCol label="K/D" value={kd.toFixed(1)} className={kd >= 1 ? "text-win" : "text-lose"} />
                               </div>
                               <div className="block sm:hidden md:block min-w-0 flex-[1.7] md:flex-none md:w-[124px]">
                                 <div className="grid grid-cols-[1.15rem_0.5rem_1.15rem_0.5rem_1.15rem] justify-end font-pixel text-xs sm:text-base leading-none tracking-wide text-zinc-500 sm:grid-cols-[2rem_0.75rem_2rem_0.75rem_2rem]">
@@ -845,7 +845,7 @@ export default function RecentGamesTab({
                                   suffix={
                                     g.rrChange !== null ? (
                                       <span
-                                        className={`ml-1 align-top text-[10px] sm:text-xs ${g.rrChange >= 0 ? "text-[#82dfae]" : "text-red-400"}`}
+                                        className={`ml-1 align-top text-[10px] sm:text-xs ${g.rrChange >= 0 ? "text-win" : "text-lose"}`}
                                         title={g.rrAfter !== null ? `${g.rrAfter} RR` : undefined}
                                       >
                                         {g.rrChange >= 0 ? `+${g.rrChange}` : g.rrChange}
@@ -859,8 +859,8 @@ export default function RecentGamesTab({
                         );
                       })}
                       {sameGame && (
-                        <div aria-hidden className="absolute inset-y-0 right-0 flex w-6 items-center justify-center bg-[#d7e7f7]">
-                          <span className="rotate-180 font-pixel text-base leading-none tracking-[0.25em] whitespace-nowrap text-[#101018] [writing-mode:vertical-rl]">
+                        <div aria-hidden className="bg-strip absolute inset-y-0 right-0 flex w-6 items-center justify-center">
+                          <span className="strip-text rotate-180 font-pixel text-base leading-none tracking-[0.25em] whitespace-nowrap [writing-mode:vertical-rl]">
                             SAME GAME
                           </span>
                         </div>
@@ -911,7 +911,7 @@ export default function RecentGamesTab({
                                 .map((team, ti) => (
                                 <div key={ti} className="border-[3px] border-line bg-panel p-3" style={{ opacity: team.won ? 1 : 0.8 }}>
                                   <div className="flex items-baseline justify-between gap-2 mb-2">
-                                    <p className="font-pixel text-lg sm:text-xl leading-none" style={{ color: team.won ? "#82dfae" : "#fb7185" }}>
+                                    <p className="font-pixel text-lg sm:text-xl leading-none" style={{ color: team.won ? "var(--color-win)" : "var(--color-lose)" }}>
                                       {team.won ? "VICTORY" : "DEFEAT"}
                                     </p>
                                     <span className="flex shrink-0 items-center gap-1.5 font-pixel text-base sm:text-lg leading-none text-zinc-400">
@@ -937,7 +937,7 @@ export default function RecentGamesTab({
                                         <li
                                           key={si}
                                           title={`Game ID: ${board.matchId}`}
-                                          className={`group relative grid grid-cols-[20px_32px_minmax(0,1fr)_52px_76px_36px] sm:grid-cols-[24px_36px_minmax(0,1fr)_56px_88px_40px] items-center gap-1 sm:gap-2 rounded py-1 pl-3 pr-1.5 transition-colors hover:bg-white/[0.04] ${comparedIdx >= 0 ? "bg-white/5 font-bold" : ""}`}
+                                          className={`group relative grid grid-cols-[20px_32px_minmax(0,1fr)_52px_76px_36px] sm:grid-cols-[24px_36px_minmax(0,1fr)_56px_88px_40px] items-center gap-1 sm:gap-2 rounded py-1 pl-3 pr-1.5 transition-colors hover:bg-ink/50 ${comparedIdx >= 0 ? "bg-ink/60 font-bold" : ""}`}
                                         >
                                           {comparedIdx >= 0 && (
                                             <span
@@ -1010,8 +1010,8 @@ export default function RecentGamesTab({
                                         title={`Round ${ri + 1}: ${r.kills} kill${r.kills === 1 ? "" : "s"} — ${r.won ? "won" : "lost"}`}
                                         className={`flex h-6 w-6 items-center justify-center border font-pixel text-xs leading-none tabular-nums ${
                                           r.won
-                                            ? "border-[#82dfae]/60 bg-[#82dfae]/10 text-[#82dfae]"
-                                            : "border-[#fb7185]/60 bg-[#fb7185]/10 text-[#fb7185]"
+                                            ? "border-win/60 bg-win/10 text-win"
+                                            : "border-lose/60 bg-lose/10 text-lose"
                                         } ${r.kills >= 3 ? "font-bold opacity-100" : "opacity-75"}`}
                                       >
                                         {r.kills}

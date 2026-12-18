@@ -6,14 +6,14 @@ import CompareForm from "@/components/CompareForm";
 import ComparisonGraph from "@/components/ComparisonGraph";
 import Footer from "@/components/Footer";
 import HistoryRecorder from "@/components/HistoryRecorder";
-import JudgesSection from "@/components/JudgesSection";
+// AI Judges hidden for now — re-enable by uncommenting the import + tab below.
+// import JudgesSection from "@/components/JudgesSection";
 import RecentGamesTab from "@/components/RecentGamesTab";
-import ResultTabs from "@/components/ResultTabs";
 import ShareButton from "@/components/ShareButton";
 import OverviewGate from "@/components/OverviewGate";
-import ThemeToggle from "@/components/ThemeToggle";
+import PageBackdrop from "@/components/PageBackdrop";
 import { comparePlayers, HenrikError, InsufficientMatchesError } from "@/lib/compare";
-import { PLAYER_COLORS } from "@/lib/colors";
+import { playerColor } from "@/lib/colors";
 import { agentPxUrl } from "@/lib/agentPx";
 import { MAX_PLAYERS, parseAct, parsePlayers } from "@/lib/parse";
 import type { ScoredPlayer } from "@/lib/types";
@@ -52,7 +52,7 @@ function FormChips({ form, streak }: { form: boolean[]; streak: ScoredPlayer["st
         <span className="font-pixel text-base sm:text-lg leading-none text-zinc-500">RECENT FORM</span>
         {streak && (
           <span className="font-pixel text-base sm:text-lg leading-none text-zinc-400">
-            STREAK <span className={streak.type === "W" ? "text-[#82dfae]" : "text-valorant"}>{streak.count}{streak.type}</span>
+            STREAK <span className={streak.type === "W" ? "text-win" : "text-valorant"}>{streak.count}{streak.type}</span>
           </span>
         )}
       </div>
@@ -99,7 +99,7 @@ function PlayerCard({
 }: {
   player: ScoredPlayer;
   place: number;
-  /** Border-edge identity colour for this slot (PLAYER_COLORS). */
+  /** Border-edge identity colour for this slot (playerColor). */
   colorHex: string;
   defaultOpen?: boolean;
   showPlaceBadge?: boolean;
@@ -115,7 +115,7 @@ function PlayerCard({
       <summary className="flex cursor-pointer list-none items-center gap-2.5 sm:gap-4 p-2.5 sm:p-4 [&::-webkit-details-marker]:hidden" style={showPlaceBadge ? { paddingLeft: 40 } : undefined}>
         {showPlaceBadge && (
           <div aria-hidden className="absolute inset-y-0 left-0 flex w-6 items-center justify-center" style={{ backgroundColor: colorHex }}>
-            <span className="rotate-180 font-display text-[10px] leading-none text-[#101018] [writing-mode:vertical-rl]">#{place}</span>
+            <span className="place-text rotate-180 font-display text-[10px] leading-none [writing-mode:vertical-rl]">#{place}</span>
           </div>
         )}
         {mainAgent?.imageUrl ? (
@@ -265,10 +265,10 @@ async function ResultContent({
   } catch (e) {
     return (
       <div className="max-w-6xl mx-auto px-6 pb-16">
-        <div className="py-16 text-center">
+        <div className="px-card mx-auto mt-10 max-w-2xl p-8 text-center">
           <p className="font-display text-xl sm:text-3xl leading-[1.6]">COMPARISON DENIED<span className="text-valorant">.</span></p>
-          <p className="mt-4 text-zinc-400 max-w-lg mx-auto">{errorMessage(e)}</p>
-          <p className="mt-2 text-zinc-600 text-sm">Tried: {ids.map((i) => i.label).join(" vs ")}</p>
+          <p className="mt-4 text-zinc-400">{errorMessage(e)}</p>
+          <p className="mt-2 font-pixel text-zinc-500">Tried: {ids.map((i) => i.label).join(" vs ")}</p>
         </div>
       </div>
     );
@@ -310,12 +310,8 @@ async function ResultContent({
         }))}
       />
       <div className="max-w-6xl mx-auto px-6 pb-16">
-        <ResultTabs
-          tabs={[
-            {
-              id: "overview",
-              label: "OVERVIEW",
-              content: (
+        {/* AI Judges section hidden for now — see JudgesSection.tsx to re-enable. */}
+        <div className="mt-3 pt-6">
                 <OverviewGate
                   defaultChartVisible={false}
                   chart={<ComparisonGraph players={players} />}
@@ -330,7 +326,7 @@ async function ResultContent({
                         players={players.map((p, i) => ({
                           label: p.stats.riotId.label,
                           name: p.stats.riotId.name,
-                          color: PLAYER_COLORS[i % PLAYER_COLORS.length],
+                          color: playerColor(i),
                           games: p.stats.recentGames,
                         }))}
                       />
@@ -344,46 +340,14 @@ async function ResultContent({
                         key={`ov-${i}`}
                         player={p}
                         place={i + 1}
-                        colorHex={PLAYER_COLORS[i % PLAYER_COLORS.length]}
+                        colorHex={playerColor(i)}
                         defaultOpen={false}
                         showPlaceBadge={players.length > 1}
                       />
                     ))}
                   </div>
                 </OverviewGate>
-              ),
-            },
-            {
-              id: "judges",
-              label: "JUDGES",
-              content: (
-                <JudgesSection
-                  payload={{
-                    windowLabel: top.stats.actLabel,
-                    players: players.map((p) => ({
-                      label: p.stats.riotId.label,
-                      score: p.score,
-                      rankTier: p.stats.rank?.tierName ?? null,
-                      rr: p.stats.rank?.rr ?? null,
-                      peak: p.stats.rank?.peakTierName ?? null,
-                      acs: p.stats.acs,
-                      kd: p.stats.kd,
-                      kda: p.stats.kda,
-                      adr: p.stats.adr,
-                      winPct: p.stats.winPct,
-                      hsPct: p.stats.hsPct,
-                      matches: p.stats.matches,
-                      wins: p.stats.wins,
-                      losses: p.stats.losses,
-                      topAgent: p.stats.topAgent,
-                      streak: p.stats.streak ? `${p.stats.streak.count}${p.stats.streak.type}` : null,
-                    })),
-                  }}
-                />
-              ),
-            },
-          ]}
-        />
+        </div>
         <p className="mt-3 text-center font-pixel text-lg tracking-[0.2em] text-zinc-500">
           ACT {top.stats.actLabel.toUpperCase()} · {players.map((p) => `${p.stats.riotId.label} ${p.stats.matches}`).join(" · ")} MATCHES
         </p>
@@ -410,7 +374,8 @@ export default async function ResultPage({
     : (Array.isArray(sp.p) ? sp.p : sp.p ? [sp.p] : [""]);
 
   return (
-    <main className="min-h-screen">
+    <main className="relative isolate min-h-screen">
+      <PageBackdrop fixed />
       <header className="px-6 py-3 max-w-[1500px] w-full mx-auto">
         <div className="flex flex-wrap items-center gap-3 md:flex-nowrap md:gap-4">
           <Link href="/" className="font-display text-sm sm:text-base tracking-wide shrink-0">
@@ -419,18 +384,17 @@ export default async function ResultPage({
           <div className="order-3 w-full md:order-none md:flex-1 md:min-w-0">
             <CompareForm key={initialPlayers.join("|")} initialPlayers={initialPlayers} variant="bar" />
           </div>
-          <div className="ml-auto md:ml-0 shrink-0">
-            <ThemeToggle />
-          </div>
         </div>
       </header>
 
       {ids.length < 1 ? (
-        <div className="max-w-6xl mx-auto px-6 pb-16 py-10 text-center">
-          <p className="font-display text-xl sm:text-3xl leading-[1.6]">NO PLAYER ENTERED<span className="text-valorant">.</span></p>
-          <p className="mt-4 text-zinc-400 max-w-md mx-auto">
-            Enter a Riot ID like <span className="text-zinc-100 font-semibold">Name#TAG</span> to see stats.
-          </p>
+        <div className="max-w-6xl mx-auto px-6 pb-16">
+          <div className="px-card mx-auto mt-10 max-w-2xl p-8 text-center">
+            <p className="font-display text-xl sm:text-3xl leading-[1.6]">NO PLAYER ENTERED<span className="text-valorant">.</span></p>
+            <p className="mt-4 text-zinc-400">
+              Enter a Riot ID like <span className="text-zinc-100 font-semibold">Name#TAG</span> to see stats.
+            </p>
+          </div>
         </div>
       ) : (
         <Suspense key={ids.map((i) => i.label).join("|") + ":" + act} fallback={<ResultSkeleton />}>

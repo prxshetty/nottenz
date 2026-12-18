@@ -1,23 +1,23 @@
+"use client";
+
+import Celestial from "@/components/Celestial";
 import CompareForm from "@/components/CompareForm";
-import ThemeToggle from "@/components/ThemeToggle";
+import PageBackdrop from "@/components/PageBackdrop";
+import Snowfall from "@/components/Snowfall";
 
 export default function HomePage() {
+  const onMove = (e: React.MouseEvent<HTMLElement>) => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    e.currentTarget.style.setProperty("--px", String((e.clientX - r.left) / r.width - 0.5));
+    e.currentTarget.style.setProperty("--py", String((e.clientY - r.top) / r.height - 0.5));
+  };
+
   return (
-    <main className="relative min-h-screen flex flex-col overflow-hidden">
-      <div className="absolute right-4 top-4 z-20">
-        <ThemeToggle />
-      </div>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src="/bg-night-city.png"
-        alt=""
-        aria-hidden
-        className="pixelated pointer-events-none absolute inset-0 h-full w-full select-none object-cover object-center opacity-45"
-        style={{
-          WebkitMaskImage: "linear-gradient(to right, transparent 0%, black 35%)",
-          maskImage: "linear-gradient(to right, transparent 0%, black 35%)",
-        }}
-      />
+    <main onMouseMove={onMove} className="relative min-h-screen flex flex-col overflow-hidden">
+      <PageBackdrop />
+      <Celestial />
+      <Snowfall />
       <section className="relative flex-1 flex flex-col items-center justify-center px-6 py-16 text-center">
         <div className="relative z-10 flex w-full max-w-2xl flex-col items-center">
           <h1 className="font-display leading-[1.2] text-[18px] sm:text-4xl md:text-5xl mb-3 whitespace-nowrap">

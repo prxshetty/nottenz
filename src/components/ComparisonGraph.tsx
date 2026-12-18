@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import PlayerSelect from "@/components/PlayerSelect";
-import { PLAYER_COLORS } from "@/lib/colors";
+import { playerColor } from "@/lib/colors";
 import type { ScoredPlayer } from "@/lib/types";
 
 const METRICS: { label: string; get: (p: ScoredPlayer) => number; max: number; format: (n: number) => string; signed?: boolean }[] = [
@@ -39,7 +39,7 @@ export default function ComparisonGraph({ players }: { players: ScoredPlayer[] }
           <PlayerSelect
             players={players.map((p, i) => ({
               label: p.stats.riotId.label,
-              color: PLAYER_COLORS[i % PLAYER_COLORS.length],
+              color: playerColor(i),
             }))}
             isolated={isolated}
             onToggle={toggle}
@@ -89,7 +89,7 @@ export default function ComparisonGraph({ players }: { players: ScoredPlayer[] }
                             style={{
                               width: `${signedPct / 2}%`,
                               left: v >= 0 ? "50%" : `${50 - signedPct / 2}%`,
-                              backgroundColor: PLAYER_COLORS[i % PLAYER_COLORS.length],
+                              backgroundColor: playerColor(i),
                             }}
                           />
                         </div>
@@ -97,7 +97,7 @@ export default function ComparisonGraph({ players }: { players: ScoredPlayer[] }
                         <div className="h-3 flex-1 border border-line bg-ink">
                           <div
                             className="h-full transition-all"
-                            style={{ width: `${pct}%`, backgroundColor: PLAYER_COLORS[i % PLAYER_COLORS.length] }}
+                            style={{ width: `${pct}%`, backgroundColor: playerColor(i) }}
                           />
                         </div>
                       )}

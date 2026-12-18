@@ -1,4 +1,6 @@
-/** One solid color per ranked slot — lavender, sky, peach, muted rose, butter.
- *  Deliberately avoids the mint/coral used for win/loss status.
- *  Kept in a server-safe module (values imported by server components). */
-export const PLAYER_COLORS = ["#b49ce0", "#7fb3d5", "#e89b5a", "#d98cb3", "#e8cf7a"];
+/** Theme-aware identity colour per ranked slot (see --player-* tokens in
+ *  globals.css: pastels on dark, deepened equivalents on light). Deliberately
+ *  avoids the mint/coral used for win/loss status. */
+export function playerColor(i: number): string {
+  return `var(--player-${(i % 5) + 1})`;
+}
