@@ -7,6 +7,8 @@ export interface AgentSelectOption {
   name: string;
   /** Original icon URL (fallback when no generated portrait exists yet). */
   imageUrl: string | null;
+  /** Average Riot performance score for this agent, when known. */
+  perf?: number | null;
 }
 
 /** Agent filter dropdown with portrait thumbnails (thin wrapper over the
@@ -39,6 +41,7 @@ export default function AgentSelect({
           label: a.name.toUpperCase(),
           imageUrl: hasPx(a.name) ? agentPxUrl(a.name) : a.imageUrl,
           bareImage: hasPx(a.name),
+          meta: a.perf != null ? `P${Math.round(a.perf)}` : undefined,
         })),
       ]}
     />

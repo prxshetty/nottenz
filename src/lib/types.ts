@@ -67,7 +67,7 @@ export interface RankInfo {
   lifetimePrestige?: number;
   /** Per-act end-of-act ranks, newest first as returned by the API. */
   seasonal?: SeasonalLine[];
-  /** Small rank crest (valorant-api.com), enriched server-side. */
+  /** Small rank crest (served from public/ranks), enriched server-side. */
   iconUrl?: string | null;
   peakIconUrl?: string | null;
 }
@@ -202,13 +202,10 @@ export interface AgentLine {
   deaths: number;
   assists: number;
   combatScore: number;
-  /** Average Riot performance score over fetched recent games on this agent. */
-  avgPerf: number | null;
 }
 
 export interface MapLine {
   name: string;
-  imageUrl: string | null;
   games: number;
   wins: number;
   winPct: number;

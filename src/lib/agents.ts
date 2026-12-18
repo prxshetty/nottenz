@@ -47,7 +47,7 @@ export function resolveAgentImage(
 }
 
 /** Server-side only. Static game metadata — cached for a week via fetch cache. */
-export const getAgentImages = cache(async (): Promise<Map<string, AgentImage>> => {
+export async function loadAgentImages(): Promise<Map<string, AgentImage>> {
   try {
     const res = await fetch(AGENTS_URL, { next: { revalidate: 604800 } });
     if (!res.ok) return new Map();
@@ -55,4 +55,7 @@ export const getAgentImages = cache(async (): Promise<Map<string, AgentImage>> =
   } catch {
     return new Map();
   }
-});
+}
+
+/** Per-request memo of loadAgentImages for server renders. */
+export const getAgentImages = cache(loadAgentImages);

@@ -146,7 +146,6 @@ export function aggregateMatches(
       deaths: a.deaths,
       assists: a.assists,
       combatScore: a.score,
-      avgPerf: null,
     }))
     .sort((x, y) => y.games - x.games)
     .slice(0, 5);
@@ -154,7 +153,6 @@ export function aggregateMatches(
   const maps: MapLine[] = [...mapMap.entries()]
     .map(([name, mp]) => ({
       name,
-      imageUrl: null,
       games: mp.games,
       wins: mp.wins,
       winPct: mp.games ? (mp.wins / mp.games) * 100 : 0,

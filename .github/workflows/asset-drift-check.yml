@@ -1,0 +1,51 @@
+name: Game asset drift check
+
+on:
+  schedule:
+    - cron: "0 9 * * 1" # Mondays, 09:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - name: Compare local assets with valorant-api.com
+        id: check
+        run: npx tsx scripts/check-agent-art.ts
+      - name: Open or update issue
+        if: steps.check.outputs.missing_agents != '' || steps.check.outputs.missing_tiers != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MISSING_AGENTS: ${{ steps.check.outputs.missing_agents }}
+          MISSING_TIERS: ${{ steps.check.outputs.missing_tiers }}
+        run: |
+          title="Game assets out of date"
+          {
+            echo "The weekly asset check found drift against valorant-api.com:"
+            echo
+            if [ -n "$MISSING_AGENTS" ]; then
+              echo "**Agents without px art** (\`public/agents-px\`): $MISSING_AGENTS"
+              echo "Generate the missing art (slug rule: \`agentSlug\` in \`src/lib/agentPx.ts\`)."
+              echo
+            fi
+            if [ -n "$MISSING_TIERS" ]; then
+              echo "**Rank tiers missing from the local snapshot**: $MISSING_TIERS"
+              echo "Run \`npm run sync:ranks\` and commit the result."
+              echo
+            fi
+          } > body.md
+          num=$(gh issue list --state open --search "$title in:title" --json number --jq '.[0].number')
+          if [ -n "$num" ]; then
+            gh issue edit "$num" --body-file body.md
+          else
+            gh issue create --title "$title" --body-file body.md
+          fi

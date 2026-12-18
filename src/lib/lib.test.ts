@@ -5,10 +5,9 @@ import { aggregateMatches, selectAct } from "./aggregate.ts";
 import { scorePlayer } from "./score.ts";
 import { normalizeRankV1, normalizeRankV3 } from "./henrik.ts";
 import { normalizeAgents, resolveAgentImage } from "./agents.ts";
-import { halfAverages, indexPerformance, indexScoreboards, matchTags, roundSeries, summarizeRecentGames } from "./recent.ts";
+import { halfAverages, indexMatchDetail, indexPerformance, indexScoreboards, matchTags, roundSeries, summarizeRecentGames } from "./recent.ts";
 import { agentRole, ROLES, roleIconUrl } from "./roles.ts";
 import { normalizeRankIcons } from "./ranks.ts";
-import { normalizeMaps } from "./maps.ts";
 import { confidenceFor } from "./score.ts";
 import { compareAgent, summarizeByAgent } from "./agentCompare.ts";
 import { mergeHistory } from "./history.ts";
@@ -56,6 +55,10 @@ describe("parsePlayers", () => {
   it("caps at 5 players", () => {
     const r = parsePlayers({ p: ["A#1111", "B#2222", "C#3333", "D#4444", "E#5555", "F#6666"] });
     assert.equal(r.length, 5);
+  });
+  it("drops duplicate Riot IDs case-insensitively", () => {
+    const r = parsePlayers({ p: ["Ace#1111", "ace#1111", "Bob#2222"] });
+    assert.deepEqual(r.map((x) => x.label), ["Ace#1111", "Bob#2222"]);
   });
 });
 
@@ -218,7 +221,6 @@ describe("aggregateMatches", () => {
     assert.equal(stats.agents[0].deaths, 155);
     assert.equal(stats.agents[0].assists, 50);
     assert.equal(stats.agents[0].combatScore, 40000);
-    assert.equal(stats.agents[0].avgPerf, null);
     assert.equal(stats.maps[0].name, "Bind");
     assert.equal(stats.maps[0].games, 10);
     assert.equal(stats.recentForm.length, 10);
@@ -312,6 +314,40 @@ describe("recent games", () => {
     const [plain] = summarizeRecentGames(stored, 10);
     assert.equal(plain.perfScore, null);
     assert.equal(plain.hasPerfDetail, false);
+  });
+
+  it("distills one v4 match into per-label perf info plus the scoreboard", () => {
+    const raw = {
+      metadata: { match_id: "m9", game_length_in_ms: 2400000 },
+      players: [
+        {
+          puuid: "p1",
+          name: "Ace",
+          tag: "1111",
+          team_id: "Blue",
+          agent: { id: "a1", name: "Jett" },
+          tier: { id: 20 },
+          stats: { score: 4000, kills: 20, deaths: 10, assists: 4, damage: { dealt: 3000 } },
+          performance: { score: 300 },
+          ability_casts: { grenade: 1, ability1: 2, ability2: 3, ultimate: 4 },
+        },
+        { puuid: "p2", name: "Bob", tag: "2222", team_id: "Red", agent: { name: "Omen" }, stats: { score: 2000, kills: 8, deaths: 16, assists: 2 } },
+      ],
+      teams: [
+        { team_id: "Blue", won: true, rounds: { won: 13, lost: 5 } },
+        { team_id: "Red", won: false, rounds: { won: 5, lost: 13 } },
+      ],
+      rounds: [{ id: 0, winning_team: "Blue", first_blood: { puuid: "p1" } }],
+      kills: [],
+    };
+    const detail = indexMatchDetail(raw);
+    assert.equal(detail.perfByLabel["ace#1111"]?.perfScore, 300);
+    assert.equal(detail.perfByLabel["ace#1111"]?.abilityCasts, 10);
+    assert.equal(detail.perfByLabel["ace#1111"]?.firstBloods, 1);
+    assert.equal(detail.perfByLabel["bob#2222"]?.perfScore, null);
+    assert.equal(detail.scoreboard?.matchId, "m9");
+    assert.equal(detail.scoreboard?.teams[0].won, true);
+    assert.equal(indexMatchDetail(null).scoreboard, null);
   });
 });
 
@@ -431,21 +467,6 @@ describe("indexScoreboards", () => {
     assert.equal(board?.teams[0].players[0].perfScore, 321.4);
     assert.equal(board?.teams[1].players[0].name, "Loser");
     assert.equal(indexScoreboards(null).size, 0);
-  });
-});
-
-describe("map images", () => {
-  it("normalizes splash/icon by lowercase name", () => {
-    const m = normalizeMaps({
-      data: [
-        { displayName: "Bind", splash: "https://x/bind-splash.jpg", displayIcon: "https://x/bind-icon.png" },
-        { displayName: "The Range", splash: null, displayIcon: "https://x/range.png" },
-        { bogus: true },
-      ],
-    });
-    assert.equal(m.get("bind")?.splash, "https://x/bind-splash.jpg");
-    assert.equal(m.get("the range")?.icon, "https://x/range.png");
-    assert.equal(normalizeMaps(null).size, 0);
   });
 });
 

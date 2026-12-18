@@ -10,16 +10,29 @@ import AgentSelect from "@/components/AgentSelect";
 import { agentPxUrl, agentSlug } from "@/lib/agentPx";
 import { agentPerformanceIndex } from "@/lib/agentCompare";
 import { agentRole, ROLES, roleIconUrl } from "@/lib/roles";
-import type { AgentSummary, ModeSplit, RecentGame } from "@/lib/types";
+import type { PerfInfo } from "@/lib/recent";
+import type { AgentSummary, MatchScoreboard, ModeSplit, RecentGame } from "@/lib/types";
 
 export interface RecentPlayerInput {
   label: string;
   name: string;
+  tag: string;
+  region: string;
   color: string;
   games: RecentGame[];
 }
 
 const METRIC_LABELS: Record<RecentMetric, string> = { acs: "ACS", kd: "K/D", adr: "ADR" };
+
+type MatchDetailState =
+  | { status: "loading" }
+  | { status: "done"; perf: PerfInfo | null; scoreboard: MatchScoreboard | null }
+  | { status: "error" };
+
+/** Detail cache key: a match's data is shared, a player's perf info is not. */
+function detailKey(matchId: string, label: string): string {
+  return `${matchId}|${label.toLowerCase()}`;
+}
 
 function fmtMetric(v: number, metric: RecentMetric): string {
   return metric === "kd" ? v.toFixed(2) : Math.round(v).toString();
@@ -282,7 +295,7 @@ function imgSrc(pxAgents: string[], name: string, remote: string | null | undefi
 }
 
 export default function RecentGamesTab({
-  players,
+  players: initialPlayers,
   pxAgents = [],
   seasonOptions,
   selectedActId,
@@ -314,6 +327,56 @@ export default function RecentGamesTab({
   const [roleFilter, setRoleFilter] = useState<string>("all");
   const [mapFilter, setMapFilter] = useState<string>("all");
   const [visibleCount, setVisibleCount] = useState(10);
+  // Older pages pulled on demand for the current mode filter.
+  const [extraGames, setExtraGames] = useState<RecentGame[][]>(() => initialPlayers.map(() => []));
+  const [nextPage, setNextPage] = useState(2);
+  const [moreLoading, setMoreLoading] = useState(false);
+  const [moreHasMore, setMoreHasMore] = useState(true);
+  const [moreError, setMoreError] = useState<string | null>(null);
+  // Lazily fetched match detail, keyed by match id + player label.
+  const [details, setDetails] = useState<Record<string, MatchDetailState>>({});
+
+  const playerKey = initialPlayers.map((p) => p.label).join("|");
+
+  // Prop games + any on-demand pages, de-duplicated by match id, with lazily
+  // fetched detail (perf, tags, round lines, scoreboard) overlaid once known.
+  const players = useMemo(
+    () =>
+      initialPlayers.map((p, i) => {
+        const extra = extraGames[i];
+        let games = p.games;
+        if (extra?.length) {
+          const seen = new Set(games.map((g) => g.id));
+          const merged = [...games];
+          for (const g of extra) {
+            if (!seen.has(g.id)) {
+              seen.add(g.id);
+              merged.push(g);
+            }
+          }
+          games = merged;
+        }
+        games = games.map((g) => {
+          const d = details[detailKey(g.id, p.label)];
+          if (d?.status !== "done") return g;
+          const perf = d.perf;
+          return {
+            ...g,
+            perfScore: perf?.perfScore ?? null,
+            perfGrade: perf?.perfGrade ?? null,
+            econAvg: perf?.econAvg ?? null,
+            abilityCasts: perf?.abilityCasts ?? null,
+            firstBloods: perf?.firstBloods ?? 0,
+            tags: perf?.tags ?? g.tags,
+            roundLines: perf?.rounds ?? [],
+            hasPerfDetail: perf != null,
+            scoreboard: d.scoreboard ?? g.scoreboard,
+          };
+        });
+        return { ...p, games };
+      }),
+    [initialPlayers, extraGames, details],
+  );
 
   useEffect(() => {
     if (selectedActId) setActFilter(selectedActId);
@@ -321,7 +384,14 @@ export default function RecentGamesTab({
 
   useEffect(() => {
     setVisibleCount(10);
-  }, [modeFilter, actFilter, agentFilter, roleFilter, mapFilter, players]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- playerKey, not the merged list, identifies a new comparison
+  }, [modeFilter, actFilter, agentFilter, roleFilter, mapFilter, playerKey]);
+
+  useEffect(() => {
+    setNextPage(2);
+    setMoreHasMore(true);
+    setMoreError(null);
+  }, [modeFilter]);
 
   const onActChange = (next: string) => {
     setActFilter(next);
@@ -341,14 +411,30 @@ export default function RecentGamesTab({
     });
 
   const agentOptions = useMemo(() => {
-    const byName = new Map<string, { name: string; imageUrl: string | null; count: number }>();
+    // Perf is only known for matches whose detail was loaded; average it for
+    // single-player views (the filter is shared, so one number would be ambiguous).
+    const perfByAgent = new Map<string, { sum: number; n: number }>();
+    if (players.length === 1) {
+      for (const g of players[0].games) {
+        if (g.perfScore == null) continue;
+        const cur = perfByAgent.get(g.agentName.toLowerCase()) ?? { sum: 0, n: 0 };
+        cur.sum += g.perfScore;
+        cur.n++;
+        perfByAgent.set(g.agentName.toLowerCase(), cur);
+      }
+    }
+    const byName = new Map<string, { name: string; imageUrl: string | null; count: number; perf: number | null }>();
     for (const p of players) {
       for (const g of p.games) {
-        const cur = byName.get(g.agentName) ?? { name: g.agentName, imageUrl: g.agentImageUrl, count: 0 };
+        const cur = byName.get(g.agentName) ?? { name: g.agentName, imageUrl: g.agentImageUrl, count: 0, perf: null };
         cur.count++;
         if (!cur.imageUrl) cur.imageUrl = g.agentImageUrl;
         byName.set(g.agentName, cur);
       }
+    }
+    for (const entry of byName.values()) {
+      const agg = perfByAgent.get(entry.name.toLowerCase());
+      entry.perf = agg ? agg.sum / agg.n : null;
     }
     return [...byName.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
   }, [players]);
@@ -429,12 +515,90 @@ export default function RecentGamesTab({
     );
   }, [poolGames, basePool, players.length, visibleCount, agentFilter, roleFilter]);
 
+  // Fetch detail once per match + player when its row is expanded (the server
+  // shares the match payload through KV, so the second player costs no units).
+  useEffect(() => {
+    if (!expanded) return;
+    const g = displayGames[expanded.pi]?.[expanded.slot];
+    const p = initialPlayers[expanded.pi];
+    if (!g?.id || !p) return;
+    const key = detailKey(g.id, p.label);
+    if (details[key]) return;
+    setDetails((prev) => ({ ...prev, [key]: { status: "loading" } }));
+    void (async () => {
+      try {
+        const res = await fetch("/api/match-detail", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ region: p.region, matchId: g.id, label: p.label }),
+        });
+        if (!res.ok) throw new Error("failed");
+        const json = (await res.json()) as { perf: PerfInfo | null; scoreboard: MatchScoreboard | null };
+        setDetails((prev) => ({ ...prev, [key]: { status: "done", perf: json.perf, scoreboard: json.scoreboard } }));
+      } catch {
+        setDetails((prev) => ({ ...prev, [key]: { status: "error" } }));
+      }
+    })();
+  }, [expanded, displayGames, initialPlayers, details]);
+
+  const retryDetail = (key: string) =>
+    setDetails((prev) => {
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+
   const sharedTotal = useMemo(() => {
     if (agentFilter !== "all" || roleFilter !== "all") return Math.max(0, ...poolGames.map((l) => l.length));
     if (players.length === 1) return poolGames[0]?.length ?? 0;
     const idSets = basePool.map((list) => new Set(list.map((g) => g.id).filter(Boolean)));
     return [...idSets[0]].filter((id) => idSets.every((s) => s.has(id))).length;
   }, [poolGames, basePool, players.length, agentFilter, roleFilter]);
+
+  // Reveal already-fetched games first; once the current view is exhausted,
+  // pull the next stored-matches page for the active mode filter.
+  const loadMore = async () => {
+    if (moreLoading) return;
+    if (sharedTotal > visibleCount) {
+      setVisibleCount((c) => c + 10);
+      return;
+    }
+    if (!moreHasMore) return;
+    setMoreLoading(true);
+    setMoreError(null);
+    try {
+      const res = await fetch("/api/recent-more", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode: modeFilter === "all" ? null : modeFilter === "ranked" ? "competitive" : "unrated",
+          page: nextPage,
+          players: initialPlayers.map((p) => ({ name: p.name, tag: p.tag, region: p.region })),
+        }),
+      });
+      if (!res.ok) throw new Error("Could not load more matches.");
+      const json = (await res.json()) as {
+        players: { games: RecentGame[]; hasMore: boolean; error?: string }[];
+      };
+      setExtraGames((prev) =>
+        prev.map((list, i) => {
+          const page = json.players[i];
+          if (!page) return list;
+          const seen = new Set(list.map((g) => g.id));
+          return [...list, ...page.games.filter((g) => !seen.has(g.id))];
+        }),
+      );
+      setMoreHasMore(json.players.some((p) => p.hasMore));
+      setNextPage((p) => p + 1);
+      setVisibleCount((c) => c + 10);
+      const firstError = json.players.find((p) => p.error)?.error;
+      if (firstError) setMoreError(firstError);
+    } catch {
+      setMoreError("Could not load more matches.");
+    } finally {
+      setMoreLoading(false);
+    }
+  };
 
   // Form-trend series: each player's own pool (not just shared games),
   // narrowed by the time-range filter anchored to the newest stored game
@@ -688,6 +852,9 @@ export default function RecentGamesTab({
               const date = slotDateOf(slot);
               const panelPi = expanded?.slot === slot ? expanded.pi : null;
               const panelGame = panelPi != null ? gamesAtSlot[panelPi] : null;
+              const panelPlayer = panelPi != null ? players[panelPi] : null;
+              const panelKey = panelGame?.id && panelPlayer ? detailKey(panelGame.id, panelPlayer.label) : null;
+              const panelDetail = panelKey ? details[panelKey] : undefined;
               const isGroupStart = slot === 0 || date !== slotDateOf(slot - 1);
               const agg = date ? dayAgg.get(date) : undefined;
               const board = panelGame?.scoreboard ?? null;
@@ -898,6 +1065,24 @@ export default function RecentGamesTab({
                           </span>
                         ) : null}
                       </div>
+                      {panelDetail?.status === "loading" && (
+                        <p className="px-4 pt-3 font-pixel text-lg leading-none text-zinc-500">LOADING MATCH DETAIL…</p>
+                      )}
+                      {panelDetail?.status === "error" && (
+                        <div className="flex items-center gap-3 px-4 pt-3">
+                          <p className="font-pixel text-lg leading-none text-valorant">Could not load match detail.</p>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              if (panelKey) retryDetail(panelKey);
+                            }}
+                            className="px-menu px-2 py-1 font-pixel text-base leading-none hover:border-pix"
+                          >
+                            RETRY
+                          </button>
+                        </div>
+                      )}
                       {detailTab === "scoreboard" ? (
                         board ? (
                           <div className="px-4 pb-4 pt-3" onClick={(e) => e.stopPropagation()} title={`Game ID: ${board.matchId}`}>
@@ -984,7 +1169,13 @@ export default function RecentGamesTab({
                             </div>
                           </div>
                         ) : (
-                          <p className="px-4 py-4 font-pixel text-xl text-zinc-500">No scoreboard stored for this match.</p>
+                          <p className="px-4 py-4 font-pixel text-xl text-zinc-500">
+                            {panelDetail?.status === "loading"
+                              ? "Loading scoreboard…"
+                              : panelDetail?.status === "error"
+                                ? "Scoreboard unavailable."
+                                : "No scoreboard stored for this match."}
+                          </p>
                         )
                       ) : (
                       <div className="px-4 pb-4 pt-3" onClick={(e) => e.stopPropagation()}>
@@ -1086,14 +1277,18 @@ export default function RecentGamesTab({
             })}
           </div>
 
-          {sharedTotal > visibleCount && (
+          {(sharedTotal > visibleCount || moreHasMore) && (
             <button
               type="button"
-              onClick={() => setVisibleCount((c) => c + 10)}
-              className="px-card mt-4 w-full py-3 font-pixel text-xl hover:border-pix"
+              onClick={loadMore}
+              disabled={moreLoading}
+              className="px-card mt-4 w-full py-3 font-pixel text-xl hover:border-pix disabled:opacity-60"
             >
-              LOAD MORE ▸
+              {moreLoading ? "LOADING…" : "LOAD MORE ▸"}
             </button>
+          )}
+          {moreError && (
+            <p className="mt-2 text-center font-pixel text-lg text-valorant">{moreError}</p>
           )}
 
           {/* Form trend — optional, below the match list */}

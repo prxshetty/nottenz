@@ -94,6 +94,53 @@ export function matchTags(raw: unknown, puuid: string): MatchTags {
   return out;
 }
 
+export interface MatchDetailData {
+  /** Lowercased "Name#TAG" -> this player's performance info. */
+  perfByLabel: Record<string, PerfInfo>;
+  scoreboard: MatchScoreboard | null;
+}
+
+/** Distill one Henrik v4 match payload once for every player in it. */
+export function indexMatchDetail(raw: unknown): MatchDetailData {
+  const m = raw as any;
+  const players: any[] = Array.isArray(m?.players) ? m.players : [];
+  const perfByLabel: Record<string, PerfInfo> = {};
+  for (const p of players) {
+    if (typeof p?.puuid !== "string" || typeof p?.name !== "string") continue;
+    const tag = typeof p.tag === "string" ? p.tag : "";
+    perfByLabel[`${p.name}#${tag}`.toLowerCase()] = perfForPlayer(m, p.puuid);
+  }
+  const boards = indexScoreboards({ data: [raw] });
+  return { perfByLabel, scoreboard: [...boards.values()][0] ?? null };
+}
+
+function perfForPlayer(m: any, puuid: string): PerfInfo {
+  const players = m?.players;
+  const me = Array.isArray(players) ? players.find((p: any) => p?.puuid === puuid) : null;
+  const perf = me?.performance ?? {};
+  const casts = me?.ability_casts ?? {};
+  const castTotal = [casts.grenade, casts.ability1, casts.ability2, casts.ultimate].reduce(
+    (a: number, v: unknown) => a + (typeof v === "number" ? v : 0),
+    0,
+  );
+  let firstBloods = 0;
+  const rounds = m?.rounds;
+  if (Array.isArray(rounds)) {
+    for (const r of rounds) {
+      if (r?.first_blood?.puuid === puuid) firstBloods++;
+    }
+  }
+  return {
+    perfScore: typeof perf.score === "number" ? perf.score : null,
+    perfGrade: typeof perf.ratings?.grade === "string" ? perf.ratings.grade : null,
+    econAvg: typeof me?.economy?.spent?.average === "number" ? me.economy.spent.average : null,
+    abilityCasts: castTotal > 0 ? castTotal : null,
+    firstBloods,
+    tags: matchTags(m, puuid),
+    rounds: roundSeries(m, puuid),
+  };
+}
+
 /**
  * Pure indexer over a Henrik v4 matches payload: match_id -> performance info
  * for one player (puuid). Defensive against missing/null fields.
@@ -107,30 +154,8 @@ export function indexPerformance(raw: unknown, puuid: string): Map<string, PerfI
     const matchId = (m as any).metadata?.match_id;
     const players = (m as any).players;
     if (typeof matchId !== "string" || !Array.isArray(players)) continue;
-    const me = players.find((p: any) => p?.puuid === puuid);
-    if (!me) continue;
-    const perf = me.performance ?? {};
-    const casts = me.ability_casts ?? {};
-    const castTotal = [casts.grenade, casts.ability1, casts.ability2, casts.ultimate].reduce(
-      (a: number, v: unknown) => a + (typeof v === "number" ? v : 0),
-      0,
-    );
-    let firstBloods = 0;
-    const rounds = (m as any).rounds;
-    if (Array.isArray(rounds)) {
-      for (const r of rounds) {
-        if (r?.first_blood?.puuid === puuid) firstBloods++;
-      }
-    }
-    map.set(matchId, {
-      perfScore: typeof perf.score === "number" ? perf.score : null,
-      perfGrade: typeof perf.ratings?.grade === "string" ? perf.ratings.grade : null,
-      econAvg: typeof me.economy?.spent?.average === "number" ? me.economy.spent.average : null,
-      abilityCasts: castTotal > 0 ? castTotal : null,
-      firstBloods,
-      tags: matchTags(m, puuid),
-      rounds: roundSeries(m, puuid),
-    });
+    if (!players.some((p: any) => p?.puuid === puuid)) continue;
+    map.set(matchId, perfForPlayer(m, puuid));
   }
   return map;
 }

@@ -1,16 +1,13 @@
-import { cache } from "react";
+import { RANK_TIER_ASSETS } from "./static/rankTiers.generated";
 
 export interface RankIcon {
   name: string | null;
   small: string | null;
-  large: string | null;
   /** Tier accent colour ("rrggbb" from the API) normalized to #rrggbb. */
   color: string | null;
 }
 
-const TIERS_URL = "https://valorant-api.com/v1/competitivetiers?language=en-US";
-
-/** Pure normalizer: latest episode dataset, tier number -> icons. Exported for tests. */
+/** Pure normalizer for the valorant-api.com competitivetiers payload (exported for tests + scripts/sync-rank-assets.ts). */
 export function normalizeRankIcons(raw: unknown): Map<number, RankIcon> {
   const map = new Map<number, RankIcon>();
   const data = (raw as { data?: unknown })?.data;
@@ -26,7 +23,6 @@ export function normalizeRankIcons(raw: unknown): Map<number, RankIcon> {
       map.set(rec.tier, {
         name: typeof rec.tierName === "string" ? rec.tierName : null,
         small: typeof rec.smallIcon === "string" ? rec.smallIcon : null,
-        large: typeof rec.largeIcon === "string" ? rec.largeIcon : null,
         color:
           typeof rec.color === "string" && /^[0-9a-fA-F]{6,8}$/.test(rec.color)
             ? `#${rec.color.slice(0, 6)}`
@@ -38,13 +34,14 @@ export function normalizeRankIcons(raw: unknown): Map<number, RankIcon> {
   return map;
 }
 
-/** Server-side only. Static game metadata — cached for a week via fetch cache. */
-export const getRankIcons = cache(async (): Promise<Map<number, RankIcon>> => {
-  try {
-    const res = await fetch(TIERS_URL, { next: { revalidate: 604800 } });
-    if (!res.ok) return new Map();
-    return normalizeRankIcons(await res.json());
-  } catch {
-    return new Map();
-  }
-});
+const RANK_ICONS = new Map<number, RankIcon>(
+  Object.entries(RANK_TIER_ASSETS).map(([tier, icon]) => [Number(tier), icon]),
+);
+
+/**
+ * Tier -> crest, served from public/ranks (committed snapshot of
+ * valorant-api.com). Refresh with `npm run sync:ranks` when Riot adds tiers.
+ */
+export function getRankIcons(): Map<number, RankIcon> {
+  return RANK_ICONS;
+}

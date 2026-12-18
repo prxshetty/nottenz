@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { JUDGES, JUDGE_PROMPT_VERSION, validateJudgePayload, type JudgePayload } from "@/lib/judges";
 import { kvGet, kvSet } from "@/lib/kv";
 import { callJudge, type JudgeResult } from "@/lib/nvidia";
+import { createRateLimiter } from "@/lib/rateLimit";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -10,22 +11,13 @@ export const dynamic = "force-dynamic";
 // Per-instance memory cache in front of persistent KV (when configured).
 // KV is what makes shared links show the same judge answers on any instance.
 const resultCache = new Map<string, { result: JudgeResult; expires: number }>();
-const ipHits = new Map<string, number[]>();
+const rateLimited = createRateLimiter(6);
 const CACHE_TTL_MS = 15 * 60 * 1000;
 const KV_TTL_SECONDS = 30 * 24 * 60 * 60;
-const MAX_REQUESTS_PER_MIN = 6;
 
 function clientIp(req: Request): string {
   const fwd = req.headers.get("x-forwarded-for");
   return fwd ? fwd.split(",")[0].trim() : "unknown";
-}
-
-function rateLimited(ip: string): boolean {
-  const now = Date.now();
-  const hits = (ipHits.get(ip) ?? []).filter((t) => now - t < 60_000);
-  hits.push(now);
-  ipHits.set(ip, hits);
-  return hits.length > MAX_REQUESTS_PER_MIN;
 }
 
 export async function POST(req: Request) {

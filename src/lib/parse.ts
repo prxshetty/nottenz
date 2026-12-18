@@ -51,9 +51,14 @@ export function parsePlayers(params: {
     raw.push(...(Array.isArray(params.p) ? params.p : [params.p]));
   }
   const parsed: RiotId[] = [];
+  const seen = new Set<string>();
   for (const r of raw) {
     const id = parsePlayerInput(r);
-    if (id) parsed.push(id);
+    if (!id) continue;
+    const key = id.label.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    parsed.push(id);
     if (parsed.length >= MAX_PLAYERS) break;
   }
   return parsed;

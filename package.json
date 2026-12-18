@@ -7,7 +7,9 @@
     "build": "next build",
     "start": "next start",
     "test": "tsx --test src/lib/*.test.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "sync:ranks": "tsx scripts/sync-rank-assets.ts",
+    "check:assets": "tsx scripts/check-agent-art.ts"
   },
   "dependencies": {
     "next": "^16.0.0",

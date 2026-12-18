@@ -326,6 +326,8 @@ async function ResultContent({
                         players={players.map((p, i) => ({
                           label: p.stats.riotId.label,
                           name: p.stats.riotId.name,
+                          tag: p.stats.riotId.tag,
+                          region: p.stats.region,
                           color: playerColor(i),
                           games: p.stats.recentGames,
                         }))}

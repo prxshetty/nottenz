@@ -1,6 +1,4 @@
 import type { RankInfo, RiotId } from "./types";
-import type { MatchScoreboard } from "./types";
-import { indexPerformance, indexScoreboards, type PerfInfo } from "./recent";
 
 const BASE = "https://api.henrikdev.xyz";
 
@@ -15,10 +13,25 @@ export class HenrikError extends Error {
   }
 }
 
+const negativeCache = new Map<string, { error: HenrikError; expires: number }>();
+const NEGATIVE_TTL_MS = 60_000;
+
+/** Remember a 404/429 briefly so retries don't burn more rate units. */
+function cacheNegative(path: string, error: HenrikError, ttlMs: number): void {
+  const now = Date.now();
+  for (const [k, v] of negativeCache) if (v.expires <= now) negativeCache.delete(k);
+  negativeCache.set(path, { error, expires: now + ttlMs });
+}
+
 async function henrikFetch(path: string, revalidate: number): Promise<unknown> {
   const key = process.env.HENRIK_API_KEY;
   if (!key) {
     throw new HenrikError("HENRIK_API_KEY is not configured on the server.", 500);
+  }
+  const cached = negativeCache.get(path);
+  if (cached) {
+    if (cached.expires > Date.now()) throw cached.error;
+    negativeCache.delete(path);
   }
   let res: Response;
   try {
@@ -31,11 +44,16 @@ async function henrikFetch(path: string, revalidate: number): Promise<unknown> {
     throw new HenrikError("Could not reach the stats API. Try again in a moment.", 502);
   }
   if (res.status === 404) {
-    throw new HenrikError("Player not found. Check the name and tag.", 404);
+    const err = new HenrikError("Player not found. Check the name and tag.", 404);
+    cacheNegative(path, err, NEGATIVE_TTL_MS);
+    throw err;
   }
   if (res.status === 429) {
     const reset = Number(res.headers.get("x-ratelimit-reset") ?? "60");
-    throw new HenrikError("Stats API rate limit hit. Try again in a minute.", 429, Number.isFinite(reset) ? reset : 60);
+    const resetSeconds = Number.isFinite(reset) ? reset : 60;
+    const err = new HenrikError("Stats API rate limit hit. Try again in a minute.", 429, resetSeconds);
+    cacheNegative(path, err, Math.min(Math.max(resetSeconds, 1), 300) * 1000);
+    throw err;
   }
   if (!res.ok) {
     throw new HenrikError(`Stats API error (HTTP ${res.status}). Try again in a moment.`, res.status);
@@ -142,14 +160,13 @@ export async function getRank(region: string, id: RiotId): Promise<RankInfo | nu
     const v3 = await henrikFetch(`/valorant/v3/mmr/${r}/pc/${n}/${t}`, 300);
     const rank = normalizeRankV3(v3);
     if (rank) return rank;
-  } catch {
-    // fall through to v1
-  }
-  try {
+    // v3 answered but had nothing usable (e.g. an unranked shape) — try legacy v1.
     const v1 = await henrikFetch(`/valorant/v1/mmr/${r}/${n}/${t}`, 300);
     return normalizeRankV1(v1);
   } catch {
-    return null; // rank is decorative — never fail a comparison over it
+    // Rank is decorative: never fail a comparison over it, and never burn a
+    // second call on a failed v3 (429/404/network would hit v1 the same way).
+    return null;
   }
 }
 
@@ -176,17 +193,56 @@ export interface StoredMatch {
   teams: { red: number; blue: number };
 }
 
+function normalizeStoredMatches(data: unknown): {
+  matches: StoredMatch[];
+  results: { total?: number; returned?: number } | undefined;
+} {
+  const arr = (data as { data?: unknown })?.data;
+  if (!Array.isArray(arr)) {
+    throw new HenrikError("Unexpected match history response from stats API.", 502);
+  }
+  return {
+    matches: arr.filter(isStoredMatch).sort((a, b) => b.meta.started_at.localeCompare(a.meta.started_at)),
+    results: (data as { results?: { total?: number; returned?: number } })?.results,
+  };
+}
+
 export async function getStoredMatches(region: string, id: RiotId, mode?: string): Promise<StoredMatch[]> {
   const qs = mode ? `?mode=${encodeURIComponent(mode)}` : "";
   const data = await henrikFetch(
     `/valorant/v1/stored-matches/${encodeURIComponent(region)}/${encodeURIComponent(id.name)}/${encodeURIComponent(id.tag)}${qs}`,
     600,
   );
-  const arr = (data as { data?: unknown })?.data;
-  if (!Array.isArray(arr)) {
-    throw new HenrikError("Unexpected match history response from stats API.", 502);
-  }
-  return arr.filter(isStoredMatch).sort((a, b) => b.meta.started_at.localeCompare(a.meta.started_at));
+  return normalizeStoredMatches(data).matches;
+}
+
+export interface StoredMatchPage {
+  matches: StoredMatch[];
+  /** Whether older stored matches may exist past this page. */
+  hasMore: boolean;
+}
+
+/** One page of stored matches for the "load more" list (no v4 detail). */
+export async function getStoredMatchesPage(
+  region: string,
+  id: RiotId,
+  opts: { mode?: string; size: number; page: number },
+): Promise<StoredMatchPage> {
+  const qs = new URLSearchParams();
+  if (opts.mode) qs.set("mode", opts.mode);
+  qs.set("size", String(opts.size));
+  qs.set("page", String(opts.page));
+  const data = await henrikFetch(
+    `/valorant/v1/stored-matches/${encodeURIComponent(region)}/${encodeURIComponent(id.name)}/${encodeURIComponent(id.tag)}?${qs}`,
+    600,
+  );
+  const { matches, results } = normalizeStoredMatches(data);
+  const returned = typeof results?.returned === "number" ? results.returned : matches.length;
+  const hasMore =
+    typeof results?.total === "number"
+      ? opts.page * opts.size < results.total
+      : returned >= opts.size;
+  return { matches, hasMore };
 }
 
 export interface MmrHistoryEntry {
@@ -225,44 +281,12 @@ export async function getMmrHistory(region: string, id: RiotId): Promise<MmrHist
   }
 }
 
-/**
- * Per-match performance evaluation (Riot, via Henrik v4) for the player's
- * latest competitive matches. Best-effort: any failure yields an empty map
- * and the UI falls back to combat score. Costs ~10 rate units per call, so
- * callers gate it (small player counts) and Next caches it for 10 minutes.
- */
-export interface V4Enrichment {
-  perf: Map<string, PerfInfo>;
-  boards: Map<string, MatchScoreboard>;
-}
-
-const EMPTY_ENRICHMENT: V4Enrichment = { perf: new Map(), boards: new Map() };
-const perfCache = new Map<string, { data: V4Enrichment; expires: number }>();
-
-export async function getV4Enrichment(
-  region: string,
-  id: RiotId,
-  puuid: string,
-): Promise<V4Enrichment> {
-  // v4 payloads are ~5MB — over Next's 2MB fetch-cache limit — so cache the
-  // distilled perf/scoreboard maps in memory (10 min) instead of refetching.
-  const key = `${region}/${id.label.toLowerCase()}`;
-  const hit = perfCache.get(key);
-  if (hit && hit.expires > Date.now()) return hit.data;
-  try {
-    const data = await henrikFetch(
-      `/valorant/v4/matches/${encodeURIComponent(region)}/pc/${encodeURIComponent(id.name)}/${encodeURIComponent(id.tag)}?mode=competitive&size=10`,
-      600,
-    );
-    const enriched: V4Enrichment = {
-      perf: indexPerformance(data, puuid),
-      boards: indexScoreboards(data),
-    };
-    perfCache.set(key, { data: enriched, expires: Date.now() + 600_000 });
-    return enriched;
-  } catch {
-    return EMPTY_ENRICHMENT;
-  }
+/** Single-match v4 payload (full detail for one match). */
+export async function getRawMatchV4(region: string, matchId: string): Promise<unknown> {
+  return henrikFetch(
+    `/valorant/v4/match/${encodeURIComponent(region)}/${encodeURIComponent(matchId)}`,
+    600,
+  );
 }
 
 function isStoredMatch(m: unknown): m is StoredMatch {

@@ -11,6 +11,8 @@ export interface MenuSelectOption {
   bareImage?: boolean;
   /** Black-on-transparent glyph (role logos): invert in dark mode via .role-icon. */
   invertible?: boolean;
+  /** Optional right-aligned annotation, e.g. a performance score. */
+  meta?: string | null;
 }
 
 /** The one custom single-select dropdown (px-select trigger + px-menu):
@@ -85,6 +87,7 @@ export default function MenuSelect({
                 />
               )}
               <span className="min-w-0 flex-1 truncate">{o.label}</span>
+              {o.meta && <span className="shrink-0 font-pixel text-base leading-none text-zinc-400">{o.meta}</span>}
               {value === o.value && <span className="text-pix">✓</span>}
             </button>
           ))}

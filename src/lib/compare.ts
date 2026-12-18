@@ -2,31 +2,25 @@ import { cache } from "react";
 import { getAgentImages, resolveAgentImage } from "./agents";
 import { summarizeByAgent } from "./agentCompare";
 import { aggregateMatches, InsufficientMatchesError } from "./aggregate";
-import { getAccount, getMmrHistory, getRank, getStoredMatches, getV4Enrichment, HenrikError } from "./henrik";
-import { getMapImages, resolveMapImage } from "./maps";
+import { getAccount, getMmrHistory, getRank, getStoredMatches, HenrikError } from "./henrik";
 import { getRankIcons } from "./ranks";
 import { scorePlayer } from "./score";
 import type { Comparison, PlayerWindowStats, RiotId } from "./types";
 
 export { HenrikError, InsufficientMatchesError };
 
-async function loadPlayer(id: RiotId, act: string, includePerf: boolean): Promise<PlayerWindowStats> {
+async function loadPlayer(id: RiotId, act: string): Promise<PlayerWindowStats> {
   try {
     const account = await getAccount(id);
-    const [rank, storedAll, enrichment, mmrHistory] = await Promise.all([
+    const [rank, storedAll, mmrHistory] = await Promise.all([
       getRank(account.region, id),
       getStoredMatches(account.region, id),
-      includePerf
-        ? getV4Enrichment(account.region, id, account.puuid)
-        : Promise.resolve({ perf: new Map(), boards: new Map() }),
       getMmrHistory(account.region, id),
     ]);
     const competitive = storedAll.filter((m) => (m.meta.mode ?? "").toLowerCase() === "competitive");
     const stats = aggregateMatches(id, account.region, account.accountLevel, rank, competitive, act, {
       cardUrl: account.cardWideUrl,
       cardSmallUrl: account.cardSmallUrl,
-      perfMap: enrichment.perf,
-      boardMap: enrichment.boards,
       rrMap: new Map(mmrHistory.map((e) => [e.matchId, { rrChange: e.rrChange, rrAfter: e.rrAfter }])),
       recentPool: storedAll,
     });
@@ -45,14 +39,11 @@ async function loadPlayer(id: RiotId, act: string, includePerf: boolean): Promis
 /** Server-side only (uses the Henrik API key). Cached per request + Next fetch cache. */
 export const comparePlayers = cache(
   async (ids: RiotId[], act: string): Promise<Comparison> => {
-    // v4 perf detail costs ~10 rate units/player — only fetch it for small comparisons.
-    const includePerf = ids.length <= 3;
-    const [loaded, agentImages, rankIcons, mapImages] = await Promise.all([
-      Promise.all(ids.map((id) => loadPlayer(id, act, includePerf))),
+    const [loaded, agentImages] = await Promise.all([
+      Promise.all(ids.map((id) => loadPlayer(id, act))),
       getAgentImages(),
-      getRankIcons(),
-      getMapImages(),
     ]);
+    const rankIcons = getRankIcons();
     for (const p of loaded) {
       for (const a of p.agents) {
         const img = resolveAgentImage(agentImages, a.uuid, a.name);
@@ -62,10 +53,6 @@ export const comparePlayers = cache(
         const img = resolveAgentImage(agentImages, g.agentUuid, g.agentName);
         g.agentImageUrl = img?.icon ?? img?.portrait ?? null;
         g.tierIconUrl = g.tier != null ? (rankIcons.get(g.tier)?.small ?? null) : null;
-      }
-      for (const m of p.maps) {
-        const img = resolveMapImage(mapImages, m.name);
-        m.imageUrl = img?.splash ?? img?.icon ?? null;
       }
       for (const a of p.agentSummaries) {
         const img = resolveAgentImage(agentImages, a.uuid, a.name);
@@ -93,19 +80,6 @@ export const comparePlayers = cache(
             sp.tierIconUrl = sp.tier != null ? (rankIcons.get(sp.tier)?.small ?? null) : null;
           }
         }
-      }
-      // Average Riot perf per agent from the fetched recent games (v4 detail).
-      const perfByAgent = new Map<string, { sum: number; n: number }>();
-      for (const g of p.recentGames) {
-        if (g.perfScore == null) continue;
-        const cur = perfByAgent.get(g.agentName.toLowerCase()) ?? { sum: 0, n: 0 };
-        cur.sum += g.perfScore;
-        cur.n++;
-        perfByAgent.set(g.agentName.toLowerCase(), cur);
-      }
-      for (const a of p.agents) {
-        const agg = perfByAgent.get(a.name.toLowerCase());
-        a.avgPerf = agg ? Math.round(agg.sum / agg.n) : null;
       }
     }
     const players = loaded.map(scorePlayer).sort((a, b) => b.score - a.score);
