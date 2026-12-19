@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import CompareForm from "@/components/CompareForm";
 import ComparisonGraph from "@/components/ComparisonGraph";
 import Footer from "@/components/Footer";
+import FreshnessBadge from "@/components/FreshnessBadge";
 import HistoryRecorder from "@/components/HistoryRecorder";
 // AI Judges hidden for now — re-enable by uncommenting the import + tab below.
 // import JudgesSection from "@/components/JudgesSection";
@@ -255,13 +256,15 @@ function PlayerCard({
 async function ResultContent({
   ids,
   act,
+  fresh,
 }: {
   ids: ReturnType<typeof parsePlayers>;
   act: ReturnType<typeof parseAct>;
+  fresh: boolean;
 }) {
   let comparison;
   try {
-    comparison = await comparePlayers(ids, act);
+    comparison = await comparePlayers(ids, act, fresh);
   } catch (e) {
     return (
       <div className="max-w-6xl mx-auto px-6 pb-16">
@@ -366,11 +369,12 @@ async function ResultContent({
 export default async function ResultPage({
   searchParams,
 }: {
-  searchParams: Promise<{ p?: string | string[]; act?: string | string[] }>;
+  searchParams: Promise<{ p?: string | string[]; act?: string | string[]; fresh?: string | string[] }>;
 }) {
   const sp = await searchParams;
   const act = parseAct(sp.act);
   const ids = parsePlayers(sp);
+  const fresh = Array.isArray(sp.fresh) ? sp.fresh.length > 0 : typeof sp.fresh === "string" && sp.fresh.length > 0;
   const initialPlayers = ids.length > 0
     ? ids.map((id) => id.label)
     : (Array.isArray(sp.p) ? sp.p : sp.p ? [sp.p] : [""]);
@@ -386,6 +390,11 @@ export default async function ResultPage({
           <div className="order-3 w-full md:order-none md:flex-1 md:min-w-0">
             <CompareForm key={initialPlayers.join("|")} initialPlayers={initialPlayers} variant="bar" />
           </div>
+          {ids.length > 0 && (
+            <div className="order-2 ml-auto md:order-none md:ml-0">
+              <FreshnessBadge at={new Date().toISOString()} fresh={fresh} />
+            </div>
+          )}
         </div>
       </header>
 
@@ -399,8 +408,8 @@ export default async function ResultPage({
           </div>
         </div>
       ) : (
-        <Suspense key={ids.map((i) => i.label).join("|") + ":" + act} fallback={<ResultSkeleton />}>
-          <ResultContent ids={ids} act={act} />
+        <Suspense key={ids.map((i) => i.label).join("|") + ":" + act + ":" + (fresh ? "f" : "c")} fallback={<ResultSkeleton />}>
+          <ResultContent ids={ids} act={act} fresh={fresh} />
         </Suspense>
       )}
     </main>

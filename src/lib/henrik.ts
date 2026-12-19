@@ -23,22 +23,24 @@ function cacheNegative(path: string, error: HenrikError, ttlMs: number): void {
   negativeCache.set(path, { error, expires: now + ttlMs });
 }
 
-async function henrikFetch(path: string, revalidate: number): Promise<unknown> {
+async function henrikFetch(path: string, revalidate: number, fresh = false): Promise<unknown> {
   const key = process.env.HENRIK_API_KEY;
   if (!key) {
     throw new HenrikError("HENRIK_API_KEY is not configured on the server.", 500);
   }
-  const cached = negativeCache.get(path);
-  if (cached) {
-    if (cached.expires > Date.now()) throw cached.error;
-    negativeCache.delete(path);
+  if (!fresh) {
+    const cached = negativeCache.get(path);
+    if (cached) {
+      if (cached.expires > Date.now()) throw cached.error;
+      negativeCache.delete(path);
+    }
   }
   let res: Response;
   try {
     res = await fetch(BASE + path, {
       headers: { Authorization: key },
-      next: { revalidate },
       signal: AbortSignal.timeout(30000),
+      ...(fresh ? { cache: "no-store" as const } : { next: { revalidate } }),
     });
   } catch {
     throw new HenrikError("Could not reach the stats API. Try again in a moment.", 502);
@@ -69,10 +71,11 @@ export interface AccountInfo {
   cardSmallUrl: string | null;
 }
 
-export async function getAccount(id: RiotId): Promise<AccountInfo> {
+export async function getAccount(id: RiotId, fresh = false): Promise<AccountInfo> {
   const data = await henrikFetch(
     `/valorant/v1/account/${encodeURIComponent(id.name)}/${encodeURIComponent(id.tag)}`,
     3600,
+    fresh,
   );
   const d = (data as { data?: Record<string, any> })?.data;
   if (!d || typeof d.region !== "string" || typeof d.puuid !== "string") {
@@ -152,16 +155,16 @@ export function normalizeRankV1(raw: unknown): RankInfo | null {
   };
 }
 
-export async function getRank(region: string, id: RiotId): Promise<RankInfo | null> {
+export async function getRank(region: string, id: RiotId, fresh = false): Promise<RankInfo | null> {
   const r = encodeURIComponent(region);
   const n = encodeURIComponent(id.name);
   const t = encodeURIComponent(id.tag);
   try {
-    const v3 = await henrikFetch(`/valorant/v3/mmr/${r}/pc/${n}/${t}`, 300);
+    const v3 = await henrikFetch(`/valorant/v3/mmr/${r}/pc/${n}/${t}`, 300, fresh);
     const rank = normalizeRankV3(v3);
     if (rank) return rank;
     // v3 answered but had nothing usable (e.g. an unranked shape) — try legacy v1.
-    const v1 = await henrikFetch(`/valorant/v1/mmr/${r}/${n}/${t}`, 300);
+    const v1 = await henrikFetch(`/valorant/v1/mmr/${r}/${n}/${t}`, 300, fresh);
     return normalizeRankV1(v1);
   } catch {
     // Rank is decorative: never fail a comparison over it, and never burn a
@@ -207,11 +210,12 @@ function normalizeStoredMatches(data: unknown): {
   };
 }
 
-export async function getStoredMatches(region: string, id: RiotId, mode?: string): Promise<StoredMatch[]> {
+export async function getStoredMatches(region: string, id: RiotId, mode?: string, fresh = false): Promise<StoredMatch[]> {
   const qs = mode ? `?mode=${encodeURIComponent(mode)}` : "";
   const data = await henrikFetch(
     `/valorant/v1/stored-matches/${encodeURIComponent(region)}/${encodeURIComponent(id.name)}/${encodeURIComponent(id.tag)}${qs}`,
     600,
+    fresh,
   );
   return normalizeStoredMatches(data).matches;
 }
@@ -258,11 +262,12 @@ export interface MmrHistoryEntry {
  * (v1/mmr-history, last ~20). Best-effort: failures yield an empty list so
  * the comparison never breaks over it.
  */
-export async function getMmrHistory(region: string, id: RiotId): Promise<MmrHistoryEntry[]> {
+export async function getMmrHistory(region: string, id: RiotId, fresh = false): Promise<MmrHistoryEntry[]> {
   try {
     const data = await henrikFetch(
       `/valorant/v1/mmr-history/${encodeURIComponent(region)}/${encodeURIComponent(id.name)}/${encodeURIComponent(id.tag)}`,
       300,
+      fresh,
     );
     const arr = (data as { data?: unknown })?.data;
     if (!Array.isArray(arr)) return [];

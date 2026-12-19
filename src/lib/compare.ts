@@ -9,13 +9,13 @@ import type { Comparison, PlayerWindowStats, RiotId } from "./types";
 
 export { HenrikError, InsufficientMatchesError };
 
-async function loadPlayer(id: RiotId, act: string): Promise<PlayerWindowStats> {
+async function loadPlayer(id: RiotId, act: string, fresh: boolean): Promise<PlayerWindowStats> {
   try {
-    const account = await getAccount(id);
+    const account = await getAccount(id, fresh);
     const [rank, storedAll, mmrHistory] = await Promise.all([
-      getRank(account.region, id),
-      getStoredMatches(account.region, id),
-      getMmrHistory(account.region, id),
+      getRank(account.region, id, fresh),
+      getStoredMatches(account.region, id, undefined, fresh),
+      getMmrHistory(account.region, id, fresh),
     ]);
     const competitive = storedAll.filter((m) => (m.meta.mode ?? "").toLowerCase() === "competitive");
     const stats = aggregateMatches(id, account.region, account.accountLevel, rank, competitive, act, {
@@ -38,9 +38,9 @@ async function loadPlayer(id: RiotId, act: string): Promise<PlayerWindowStats> {
 
 /** Server-side only (uses the Henrik API key). Cached per request + Next fetch cache. */
 export const comparePlayers = cache(
-  async (ids: RiotId[], act: string): Promise<Comparison> => {
+  async (ids: RiotId[], act: string, fresh = false): Promise<Comparison> => {
     const [loaded, agentImages] = await Promise.all([
-      Promise.all(ids.map((id) => loadPlayer(id, act))),
+      Promise.all(ids.map((id) => loadPlayer(id, act, fresh))),
       getAgentImages(),
     ]);
     const rankIcons = getRankIcons();
