@@ -102,7 +102,9 @@ export interface MatchDetailData {
 
 /** Distill one Henrik v4 match payload once for every player in it. */
 export function indexMatchDetail(raw: unknown): MatchDetailData {
-  const m = raw as any;
+  // The single-match endpoint wraps the match in Henrik's { status, data }
+  // envelope; the bulk endpoint hands us the bare match object.
+  const m = (((raw as { data?: unknown })?.data ?? raw) as any);
   const players: any[] = Array.isArray(m?.players) ? m.players : [];
   const perfByLabel: Record<string, PerfInfo> = {};
   for (const p of players) {
@@ -110,7 +112,7 @@ export function indexMatchDetail(raw: unknown): MatchDetailData {
     const tag = typeof p.tag === "string" ? p.tag : "";
     perfByLabel[`${p.name}#${tag}`.toLowerCase()] = perfForPlayer(m, p.puuid);
   }
-  const boards = indexScoreboards({ data: [raw] });
+  const boards = indexScoreboards({ data: [m] });
   return { perfByLabel, scoreboard: [...boards.values()][0] ?? null };
 }
 

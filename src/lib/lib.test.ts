@@ -347,6 +347,10 @@ describe("recent games", () => {
     assert.equal(detail.perfByLabel["bob#2222"]?.perfScore, null);
     assert.equal(detail.scoreboard?.matchId, "m9");
     assert.equal(detail.scoreboard?.teams[0].won, true);
+    // The single-match endpoint wraps the payload in Henrik's { status, data }.
+    const wrapped = indexMatchDetail({ status: 200, data: raw });
+    assert.equal(wrapped.perfByLabel["ace#1111"]?.perfScore, 300);
+    assert.equal(wrapped.scoreboard?.matchId, "m9");
     assert.equal(indexMatchDetail(null).scoreboard, null);
   });
 });
