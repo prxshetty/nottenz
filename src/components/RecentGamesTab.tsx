@@ -7,6 +7,7 @@ import MenuSelect from "@/components/MenuSelect";
 import ModeSelect, { type ModeFilter } from "@/components/ModeSelect";
 import PlayerSelect from "@/components/PlayerSelect";
 import AgentSelect from "@/components/AgentSelect";
+import RoleLoader from "@/components/RoleLoader";
 import { agentPxUrl, agentSlug } from "@/lib/agentPx";
 import { agentPerformanceIndex } from "@/lib/agentCompare";
 import { agentRole, ROLES, roleIconUrl } from "@/lib/roles";
@@ -1065,10 +1066,12 @@ export default function RecentGamesTab({
                           </span>
                         ) : null}
                       </div>
-                      {panelDetail?.status === "loading" && (
-                        <p className="px-4 pt-3 font-pixel text-lg leading-none text-zinc-500">LOADING MATCH DETAIL…</p>
-                      )}
-                      {panelDetail?.status === "error" && (
+                      {panelDetail?.status === "loading" ? (
+                        <div className="flex items-center justify-center gap-3 px-4 py-8" aria-busy="true" aria-label="Loading match detail">
+                          <RoleLoader size={32} />
+                          <p className="font-pixel text-lg tracking-[0.2em] text-zinc-400 animate-pulse-red">FETCHING MATCH DETAIL…</p>
+                        </div>
+                      ) : panelDetail?.status === "error" ? (
                         <div className="flex items-center gap-3 px-4 pt-3">
                           <p className="font-pixel text-lg leading-none text-valorant">Could not load match detail.</p>
                           <button
@@ -1082,8 +1085,7 @@ export default function RecentGamesTab({
                             RETRY
                           </button>
                         </div>
-                      )}
-                      {detailTab === "scoreboard" ? (
+                      ) : detailTab === "scoreboard" ? (
                         board ? (
                           <div className="px-4 pb-4 pt-3" onClick={(e) => e.stopPropagation()} title={`Game ID: ${board.matchId}`}>
                             <div className="grid gap-3 sm:grid-cols-2">
@@ -1170,11 +1172,7 @@ export default function RecentGamesTab({
                           </div>
                         ) : (
                           <p className="px-4 py-4 font-pixel text-xl text-zinc-500">
-                            {panelDetail?.status === "loading"
-                              ? "Loading scoreboard…"
-                              : panelDetail?.status === "error"
-                                ? "Scoreboard unavailable."
-                                : "No scoreboard stored for this match."}
+                            No scoreboard stored for this match.
                           </p>
                         )
                       ) : (
